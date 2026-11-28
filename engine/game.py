@@ -10,11 +10,13 @@ After the last tick of a day comes the day end. After Friday the game is over.
 """
 
 from engine import rules
-from engine.actions import Collect, Move
+from engine.actions import Collect, Move, Shoot
 from engine.cash import collect, drop_off
 from engine.events import log_event
 from engine.movement import move
+from engine.shooting import reload_tick, shoot_all
 from engine.state import GameState
+from engine.view import ultima_positions
 from engine.vision import update_knowledge
 
 
@@ -59,6 +61,8 @@ def end_day(state: GameState) -> None:
             ultima.hp = rules.MAX_HP
             ultima.ammo = rules.MAX_AMMO
             ultima.cargo = 0.0
+            ultima.reload_left = 0
+            ultima.shot_by = ()
     state.day += 1
     state.tick = 0
 
@@ -68,6 +72,11 @@ def end_day(state: GameState) -> None:
 def all_ultimas(state: GameState):
     for bank in state.banks:
         yield from bank.ultimas
+
+
+def shooting_phase(state: GameState, actions: dict) -> None:
+    shots = {ultima_id: action.target for ultima_id, action in actions.items() if isinstance(action, Shoot)}
+    shoot_all(state, shots, ultima_positions(state))
 
 
 def movement_phase(state: GameState, actions: dict) -> None:
@@ -95,11 +104,13 @@ def play_tick(state: GameState, actions: dict | None = None) -> None:
     """Play one tick. actions maps an Ultima id to its action for this tick."""
     actions = actions or {}
     fill_atms(state)
-    # Shots and handovers come in stage 5.
+    shooting_phase(state, actions)
+    # Handovers come with the Convoy (stage 6).
     movement_phase(state, actions)
     collection_phase(state, actions)
     drop_off_phase(state)
     update_knowledge(state)   # everyone looks around from their new spot
+    reload_tick(state)
     advance_clock(state)
 
 

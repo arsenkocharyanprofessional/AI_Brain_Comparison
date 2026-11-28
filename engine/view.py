@@ -11,7 +11,8 @@ Information and Fog):
   position, HP and a rough cargo label (empty, light, heavy),
 * for each own Ultima, the enemies it can shoot right now (line of fire,
   engine/line_of_fire.py). A real robot sees down its street, so the engine
-  works this out once for everybody instead of in every brain.
+  works this out once for everybody instead of in every brain,
+* for each own Ultima, who shot at it last tick (it hears the shots).
 
 Hidden from every brain: ATM fill rates, rival ATM cash, rival vault cash
 and the exact cargo of enemies.
@@ -40,7 +41,9 @@ class OwnUltima:
     hp: int
     ammo: int
     cargo: float
+    reload_left: int          # ticks before it may shoot again (0 = ready)
     targets: tuple[str, ...]  # ids of enemies in line of fire right now
+    shot_by: tuple[str, ...]  # ids of enemies that shot at it last tick, hit or miss
 
 
 @dataclass(frozen=True)
@@ -90,7 +93,7 @@ def ultima_positions(state: GameState) -> dict:
 def own_ultima(ultima: Ultima, positions: dict, targets: dict) -> OwnUltima:
     return OwnUltima(ultima.id, ultima.node, ultima.edge, ultima.progress_m,
                      positions[ultima.id], ultima.hp, ultima.ammo, ultima.cargo,
-                     targets[ultima.id])
+                     ultima.reload_left, targets[ultima.id], ultima.shot_by)
 
 
 def enemies_in_vision(state: GameState, bank: Bank, positions: dict) -> tuple[EnemySighting, ...]:

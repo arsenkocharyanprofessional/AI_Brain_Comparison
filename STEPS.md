@@ -41,7 +41,7 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 
 ## Stage 5: Combat, repair, shops
 * [x] 5.1 Line of fire along streets (road path at most 50 m, straightness ratio at least 0.95, any number of edges), safe zones. Done when: unit tests cover same edge, straight crossing, curved edge and corner cases.
-* [ ] 5.2 Shooting, linear hit chance by distance, damage = firepower minus armor (minimum 5), ammo, reload, one action per tick. Done when: a scripted duel ends as expected on average.
+* [x] 5.2 Shooting, linear hit chance by distance, damage = firepower minus armor (minimum 5), ammo, reload, one action per tick. Done when: a scripted duel ends as expected on average.
 * [ ] 5.3 Death, looting, respawn. Done when: loot and respawn numbers match the rules in tests.
 * [ ] 5.4 Repair and ammo refill at the vault. Done when: parked Ultima gains 4 HP per tick and pays for ammo.
 * [ ] 5.5 Default fight rule in the shared base (shoot back, flee at low HP). Done when: Planners survive attacks more often than standing still.

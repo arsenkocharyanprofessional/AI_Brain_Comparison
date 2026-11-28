@@ -9,6 +9,7 @@ Event types so far:
   deliver       ultima, amount          cash dropped off at the vault
   day_end_loss  ultima, amount          cash still carried at day end (lost)
   day_end       vault_cash              every bank's vault cash, by bank
+  shot          shooter, target, meters, hit, damage
 """
 
 from engine.state import GameState

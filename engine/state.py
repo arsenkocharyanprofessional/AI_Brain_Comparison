@@ -46,6 +46,8 @@ class Ultima:
     hp: int = rules.MAX_HP
     ammo: int = rules.MAX_AMMO
     cargo: float = 0.0
+    reload_left: int = 0      # ticks before it may shoot again (0 = ready)
+    shot_by: tuple = ()       # ids of enemies that shot at it last tick, hit or miss
 
 
 @dataclass
@@ -69,6 +71,8 @@ class GameState:
     vision_m: float = rules.VISION_M
     events: list = field(default_factory=list, compare=False, repr=False)
     node_grid: NodeGrid | None = field(default=None, compare=False, repr=False)
+    shot_seed: int = 0        # dice for shots; the layout seed, so every rotation rolls the same
+    shot_dice: dict = field(default_factory=dict, compare=False, repr=False)  # Ultima id -> Random
 
 
 def draw_fill_rates(layout: Layout) -> list[list[float]]:
@@ -111,6 +115,7 @@ def create_state(
     state = GameState(layout, graph, banks, [Shop(node) for node in layout.shops])
     state.atms_by_node = {atm.node: atm for bank in banks for atm in bank.atms}
     state.vision_m = vision_m
+    state.shot_seed = layout.seed
     state.node_grid = NodeGrid(graph, cell_m=vision_m)
     update_knowledge(state)
     return state
