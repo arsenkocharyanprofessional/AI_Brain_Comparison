@@ -63,7 +63,7 @@ def test_half_cargo_is_in_between(state):
 
 
 def test_part_way_along_a_street(state):
-    """After one tick the Ultima has driven exactly 25 m along the route."""
+    """After one tick the Ultima has driven exactly one tick of speed along the route."""
     ultima = state.banks[0].ultimas[0]
     path, _ = fixed_route(state)
     play_tick(state, {ultima.id: Move(remaining_route(ultima, path))})
@@ -94,8 +94,8 @@ def test_turn_around_mid_street(state):
                 if length > 3 * rules.SPEED_M_PER_TICK)
     ultima = state.banks[0].ultimas[0]
     ultima.node = u
-    play_tick(state, {ultima.id: Move((v,))})          # 25 m towards v
-    play_tick(state, {ultima.id: Move((u,))})          # turn around, 25 m back
+    play_tick(state, {ultima.id: Move((v,))})          # one tick towards v
+    play_tick(state, {ultima.id: Move((u,))})          # turn around, one tick back
     assert ultima.node == u and ultima.edge is None
 
 

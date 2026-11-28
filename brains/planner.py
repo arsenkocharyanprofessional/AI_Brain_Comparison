@@ -1,0 +1,214 @@
+"""The Planner: the shared base alone (the control brain). It never attacks.
+
+Every Ultima is always in one of these modes:
+* Trip: it has a list of own ATMs to visit. It drives to the next one,
+  collects, moves on, and after the last one drives home. Cash drops into
+  the vault automatically when it gets there.
+* Explore: no trip, so it drives to the frontier to find streets and ATMs.
+* Wait: no trip and nothing left to explore, so it parks at the vault.
+
+One Ultima, the scout, gets no trips until the bank has found all its
+ATMS_PER_BANK ATMs (the bank knows how many it owns). Without it, free
+Ultimas were called back to a trip long before reaching the frontier, and
+banks still missed 1 to 4 of their ATMs on Friday.
+
+Trips come from the CSP (brains/assignment.py), planned only for Ultimas
+without a trip. The CSP runs again when one of them has just finished a
+trip, a new own ATM was found, or every REPLAN_EVERY_TICKS ticks while some
+Ultima has no trip (ATMs keep filling).
+
+A trip can be dropped at any moment: its unvisited ATMs simply go back to
+the pool for the next CSP run, and the Ultima drives home with what it
+carries. Today this happens when the cargo is full or the trip would end
+too late. Fight rules (stage 5) will use the same drop_stops.
+"""
+
+from brains.assignment import AtmProblem, Worker, assign_atms
+from brains.base import Brain
+from brains.driving import Driver, standing_at
+from brains.exploration import FrontierExplorer, heading_to
+from brains.fill_rates import FillRateLearner, global_tick
+from engine import rules
+from engine.actions import Collect
+from engine.layout import ATMS_PER_BANK
+from engine.movement import speed_with_cargo
+from engine.geometry import distance, node_xy
+
+# First guesses, to tune at Gate A.
+MIN_TRIP_CASH = 100          # a trip only visits ATMs expected to hold at least this much
+REPLAN_EVERY_TICKS = 25
+# shortcut: a fixed safety margin for arrival rounding (each stop can waste
+# part of a tick) and mid street starts; measure day end losses at Gate A.
+TIME_MARGIN_TICKS = 10
+FULL_EPSILON = 1e-6
+
+
+class Planner(Brain):
+    name = "Planner"
+
+    def __init__(self):
+        self.learner = FillRateLearner()
+        self.explorer = FrontierExplorer()
+        self.driver = Driver()
+        self.trips = {}             # Ultima id -> ATMs still to visit; [] means driving home
+        self.day = None
+        self.own_atms_known = 0
+        self.last_plan_tick = None
+        self.csp_nodes = 0          # thinking cost: CSP search nodes
+        self.measure_nodes = 0      # thinking cost: nodes used to measure drives
+
+    # Each tick
+
+    def decide(self, view) -> dict:
+        if view.day != self.day:
+            self.start_day(view)
+        self.learner.observe(view)
+        finished = self.finish_trips(view)
+        orders = self.collect_orders(view)
+        if self.should_plan(view, finished):
+            self.plan_trips(view)
+        for ultima in view.ultimas:
+            if ultima.id not in orders:
+                orders[ultima.id] = self.trip_order(view, ultima)
+        free = {ultima.id for ultima in view.ultimas if ultima.id not in self.trips}
+        exploring = self.explorer.orders(view, free)
+        for ultima in view.ultimas:
+            if ultima.id in free:
+                # Nothing left to explore: wait at the vault.
+                orders[ultima.id] = exploring.get(ultima.id) or self.go_home(view, ultima)
+        return orders
+
+    def start_day(self, view) -> None:
+        """Every Ultima starts the day at the vault, so old trips are void."""
+        self.day = view.day
+        self.trips.clear()
+        self.last_plan_tick = None
+
+    def finish_trips(self, view) -> set:
+        """Ultimas that have just come home from a trip are free again."""
+        finished = set()
+        for ultima in view.ultimas:
+            if self.trips.get(ultima.id) == [] and standing_at(ultima, view.vault_node):
+                del self.trips[ultima.id]
+                finished.add(ultima.id)
+        return finished
+
+    # Trips
+
+    def collect_orders(self, view) -> dict:
+        """At the trip's next ATM: collect, unless that would make the Ultima late home.
+
+        Checked again at every stop with the cash really seen, so an Ultima
+        never collects cash it cannot bring home before the day ends.
+        """
+        orders = {}
+        for ultima in view.ultimas:
+            stops = self.trips.get(ultima.id)
+            if not stops or not standing_at(ultima, stops[0]):
+                continue
+            atm = stops.pop(0)
+            cash_now = view.atm_cash_here[atm]
+            # The ATM fills once more before the collect happens.
+            cash_then = min(rules.ATM_CAP, cash_now + self.learner.rate(atm))
+            taken = min(cash_then, rules.CARGO_CAPACITY - ultima.cargo)
+            cargo_after = ultima.cargo + taken
+            if not self.trip_fits(view, ultima.id, atm, cargo_after, stops):
+                self.drop_stops(ultima.id)
+                if not self.trip_fits(view, ultima.id, atm, cargo_after, []):
+                    continue  # even straight home would be late with this cash: leave it
+            self.learner.collected(view, atm, cash_left=cash_then - taken)
+            orders[ultima.id] = Collect()
+        return orders
+
+    def trip_fits(self, view, ultima_id, here, cargo, stops) -> bool:
+        """After collecting here: room for the next stops, and home before the day ends.
+
+        The next stops' cash is judged as of now; it is checked again on arrival.
+        """
+        if stops and cargo >= rules.CARGO_CAPACITY - FULL_EPSILON:
+            return False
+        now = global_tick(view)
+        expected = {atm: self.learner.expected_cash(atm, now) for atm in stops}
+        worker = Worker(ultima_id, here, cargo)
+        problem = AtmProblem(view.known_map, view.vault_node, [worker], expected, ticks_left=0)
+        self.measure_nodes += problem.route_nodes
+        if stops:
+            ticks = problem.ticks_in_order(worker, stops)   # ends at the vault
+        else:
+            ticks = problem.meters(here, view.vault_node) / speed_with_cargo(cargo)
+        ticks_after_collect = view.ticks_left - 1
+        return ticks <= ticks_after_collect - TIME_MARGIN_TICKS
+
+    def drop_stops(self, ultima_id) -> None:
+        """Give up the rest of the trip and drive home. Its ATMs return to the pool."""
+        self.trips[ultima_id] = []
+
+    def trip_order(self, view, ultima):
+        """Drive to the next ATM on the trip, or home after the last one."""
+        stops = self.trips.get(ultima.id)
+        if stops is None:
+            return None  # free: handled by explore or wait
+        if not stops:
+            return self.go_home(view, ultima)
+        move = self.driver.move_to(view, ultima, stops[0])
+        if move is None:
+            self.drop_stops(ultima.id)   # no known road there any more
+            return self.go_home(view, ultima)
+        return move
+
+    def go_home(self, view, ultima):
+        if standing_at(ultima, view.vault_node):
+            return None
+        return self.driver.move_to(view, ultima, view.vault_node)
+
+    # Planning
+
+    def should_plan(self, view, finished) -> bool:
+        free = [u for u in view.ultimas if u.id not in self.trips and not self.is_scout(view, u)]
+        if not free:
+            return False
+        own_atms_known = len(self.learner.low)
+        new_atm = own_atms_known > self.own_atms_known
+        self.own_atms_known = own_atms_known
+        due = self.last_plan_tick is None or view.tick - self.last_plan_tick >= REPLAN_EVERY_TICKS
+        return bool(finished) or new_atm or due
+
+    def candidate_atms(self, view, free) -> dict:
+        """ATMs worth a trip: not on anyone's trip, on the known map, enough cash expected.
+
+        Cash is judged at the earliest arrival: straight line from the
+        nearest free Ultima at empty speed (it keeps filling on the way).
+        """
+        busy = {atm for stops in self.trips.values() for atm in stops}
+        now = global_tick(view)
+        candidates = {}
+        for atm in self.learner.low:
+            if atm in busy or atm not in view.known_map:
+                continue
+            atm_xy = node_xy(view.known_map, atm)
+            nearest_m = min(distance(ultima.xy, atm_xy) for ultima in free)
+            arrival = now + int(nearest_m / rules.SPEED_M_PER_TICK)
+            cash = self.learner.expected_cash(atm, arrival)
+            if cash >= MIN_TRIP_CASH:
+                candidates[atm] = cash
+        return candidates
+
+    def is_scout(self, view, ultima) -> bool:
+        still_searching = len(self.learner.low) < ATMS_PER_BANK
+        return still_searching and ultima.id == view.ultimas[-1].id
+
+    def plan_trips(self, view) -> None:
+        self.last_plan_tick = view.tick
+        free = [u for u in view.ultimas if u.id not in self.trips and not self.is_scout(view, u)]
+        candidates = self.candidate_atms(view, free)
+        if not candidates:
+            return
+        workers = [Worker(ultima.id, heading_to(ultima), ultima.cargo) for ultima in free]
+        ticks_left = view.ticks_left - TIME_MARGIN_TICKS
+        assignment = assign_atms(view.known_map, view.vault_node, workers, candidates, ticks_left)
+        self.csp_nodes += assignment.csp_nodes
+        self.measure_nodes += assignment.route_nodes
+        for ultima_id, stops in assignment.trips.items():
+            if stops:
+                self.trips[ultima_id] = list(stops)
+                self.explorer.forget(ultima_id)

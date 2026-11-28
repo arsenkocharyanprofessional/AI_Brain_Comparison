@@ -12,11 +12,15 @@ from engine.actions import Move
 from engine.state import Ultima
 
 
-def speed_m(ultima: Ultima, capacity: float = rules.CARGO_CAPACITY) -> float:
-    """25 m per tick when empty, falling in a straight line to 70% when full."""
-    load_share = ultima.cargo / capacity
+def speed_with_cargo(cargo: float, capacity: float = rules.CARGO_CAPACITY) -> float:
+    """Full speed when empty, falling in a straight line to 70% when full."""
+    load_share = cargo / capacity
     slowdown = (1 - rules.FULL_CARGO_SPEED_SHARE) * load_share
     return rules.SPEED_M_PER_TICK * (1 - slowdown)
+
+
+def speed_m(ultima: Ultima, capacity: float = rules.CARGO_CAPACITY) -> float:
+    return speed_with_cargo(ultima.cargo, capacity)
 
 
 def shortest_street(graph, start: int, end: int) -> tuple:

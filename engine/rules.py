@@ -18,7 +18,7 @@ FILL_RATE_MIN = 0.4           # cash per tick
 FILL_RATE_MAX = 1.2
 
 # Ultima
-SPEED_M_PER_TICK = 25
+SPEED_M_PER_TICK = 35           # 25 until Gate A: too slow for the 3 km map
 FULL_CARGO_SPEED_SHARE = 0.7  # speed at full cargo
 MAX_HP = 100
 ARMOR = 5
@@ -29,3 +29,6 @@ RELOAD_TICKS = 2
 SHOT_RANGE_M = 50
 CARGO_CAPACITY = 600
 VISION_M = 150                # setup option; experiments always use 150
+
+# What a bank sees of enemies in vision
+HEAVY_CARGO_FROM = 300        # cargo label: empty at 0, light below this, heavy from this

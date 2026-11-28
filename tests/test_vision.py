@@ -75,11 +75,24 @@ def test_seeing_any_atm_reveals_its_owner(state):
     assert bank.knowledge.atm_owner[rival_atm.node] == 3
 
 
-def test_known_map_only_has_streets_with_both_ends_seen(state):
+def test_known_map_is_every_street_with_at_least_one_end_seen(state):
+    play_tick(state)
+    for bank in state.banks:
+        seen = bank.knowledge.seen_nodes
+        expected = {(u, v, k) for u, v, k in state.graph.edges(keys=True) if u in seen or v in seen}
+        roads = known_map(state.graph, bank.knowledge)
+        assert set(roads.edges(keys=True)) == expected
+        for u, v, k, length in roads.edges(keys=True, data="length"):
+            assert length == state.graph[u][v][k]["length"]
+
+
+def test_far_end_of_a_long_street_is_on_the_known_map_before_it_is_seen(state):
     bank = state.banks[0]
     roads = known_map(state.graph, bank.knowledge)
-    seen = bank.knowledge.seen_nodes
-    assert all(u in seen and v in seen for u, v in roads.edges())
+    beyond = set(roads.nodes) - bank.knowledge.seen_nodes
+    assert beyond, "some known streets lead out of the vision circle"
+    vault_xy = node_xy(state.graph, bank.vault.node)
+    assert all(math.dist(node_xy(state.graph, n), vault_xy) > rules.VISION_M for n in beyond)
 
 
 def test_knowledge_survives_day_end(state):
