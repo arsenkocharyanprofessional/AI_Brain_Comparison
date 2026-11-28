@@ -57,7 +57,7 @@ def test_teammates_spread_out_to_different_targets():
             assert distance(node_xy(state.graph, a), node_xy(state.graph, b)) >= spacing
 
 
-def test_known_map_grows_every_day():
+def test_known_map_grows_every_day_until_all_is_known():
     state = create_state_from_file(11)
     brains = [ExplorerBrain() for _ in state.banks]
     shares = []
@@ -65,7 +65,7 @@ def test_known_map_grows_every_day():
         play(state, brains, rules.TICKS_PER_DAY)
         shares.append([known_share(state, bank) for bank in state.banks])
     for day_before, day_after in zip(shares, shares[1:]):
-        assert all(after > before for before, after in zip(day_before, day_after))
+        assert all(after > before or before == 1.0 for before, after in zip(day_before, day_after))
 
 
 @pytest.mark.parametrize("layout_number, at_least", [(1, 0.99), (11, 0.95), (21, 0.80)])

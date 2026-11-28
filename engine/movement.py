@@ -13,7 +13,7 @@ from engine.state import Ultima
 
 
 def speed_with_cargo(cargo: float, capacity: float = rules.CARGO_CAPACITY) -> float:
-    """25 m per tick when empty, falling in a straight line to 70% when full."""
+    """Full speed when empty, falling in a straight line to 70% when full."""
     load_share = cargo / capacity
     slowdown = (1 - rules.FULL_CARGO_SPEED_SHARE) * load_share
     return rules.SPEED_M_PER_TICK * (1 - slowdown)
