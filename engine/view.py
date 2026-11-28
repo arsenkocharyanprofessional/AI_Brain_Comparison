@@ -57,12 +57,13 @@ class BankView:
     day: int                  # 1 = Monday ... 5 = Friday
     tick: int                 # tick within the day, 0 to 599
     ticks_left: int           # ticks left today, this one included
+    vision_m: float           # how far its own Ultimas see
     vault_node: int
     vault_cash: float
     vault_nodes: tuple[int, ...]          # every bank's vault, by bank number
     ultimas: tuple[OwnUltima, ...]
-    known_nodes: frozenset
-    known_map: nx.MultiDiGraph            # read only: streets with both ends seen
+    known_nodes: frozenset                # intersections seen
+    known_map: nx.MultiDiGraph            # read only: streets with at least one end seen
     atm_owners: dict                      # ATM node -> owning bank, for ATMs seen
     shops: frozenset
     atm_cash_here: dict                   # own ATM node -> cash, where an own Ultima stands
@@ -121,16 +122,16 @@ def bank_view(state: GameState, bank: Bank, positions: dict) -> BankView:
         day=state.day,
         tick=state.tick,
         ticks_left=rules.TICKS_PER_DAY - state.tick,
+        vision_m=state.vision_m,
         vault_node=bank.vault.node,
         vault_cash=bank.vault.cash,
         vault_nodes=tuple(b.vault.node for b in state.banks),
         ultimas=tuple(own_ultima(ultima, positions) for ultima in bank.ultimas),
         known_nodes=known_nodes,
-        # A NetworkX subgraph view: streets cannot be added or removed, and it
-        # is built from the frozen copy, so it stays fixed even after the bank
-        # learns more. shortcut: street data (length, shape) is shared with the
-        # real map to save copying, so brains must only read it.
-        known_map=state.graph.subgraph(known_nodes),
+        # A read only view of the bank's street map. shortcut: it is not a
+        # copy (copying every tick would be slow), so it grows when the bank
+        # learns more after this tick; brains use it within the tick only.
+        known_map=knowledge.streets.copy(as_view=True),
         atm_owners=dict(knowledge.atm_owner),
         shops=frozenset(knowledge.shops),
         atm_cash_here=atm_cash_where_standing(state, bank),

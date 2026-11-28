@@ -27,9 +27,9 @@ def check_orders(bank: Bank, orders: dict) -> None:
         if not isinstance(action, ALLOWED_ACTIONS):
             raise ValueError(f"{ultima_id} got an unknown action: {action!r}")
         if isinstance(action, Move):
-            unknown = [node for node in action.path if node not in bank.knowledge.seen_nodes]
+            unknown = [node for node in action.path if node not in bank.knowledge.streets]
             if unknown:
-                raise ValueError(f"{ultima_id} was sent to intersections its bank has not seen: {unknown}")
+                raise ValueError(f"{ultima_id} was sent to intersections on no known street: {unknown}")
         # Collecting away from an own ATM is refused by engine/cash.py.
 
 

@@ -1,8 +1,13 @@
-"""A* route search on a bank's known map (shared base, used by every brain).
+"""Route search on a bank's known map (shared base, used by every brain).
 
-Finds the shortest drive between two intersections using only known streets.
-The guide (heuristic) is the straight line distance to the goal, which never
-overestimates the real drive, so the route found is always a shortest one.
+astar: the shortest drive between two intersections using only known
+streets. The guide (heuristic) is the straight line distance to the goal,
+which never overestimates the real drive, so the route found is always a
+shortest one.
+
+nearest_match: the closest intersection, by driving, that passes a test
+(for example "is on the unexplored edge"). It is the same search without a
+guide (Dijkstra), stopping at the first match.
 
 Every search counts its nodes: one node is one intersection taken from the
 open list and expanded. These counts feed the thinking cost metric.
@@ -44,16 +49,14 @@ def rebuild_path(came_from: dict, goal: int) -> tuple[int, ...]:
     return tuple(reversed(path))
 
 
-def astar(graph, start: int, goal: int) -> SearchResult:
+def require_on_map(graph, start: int) -> None:
     if start not in graph:
         raise ValueError(f"Route search must start on the known map; {start} is not on it")
-    if goal not in graph:
-        return SearchResult(None, 0)  # for example a rival vault not seen yet
-    goal_xy = node_xy(graph, goal)
 
-    def guide(node: int) -> float:
-        return GUIDE_SCALE * distance(node_xy(graph, node), goal_xy)
 
+def search(graph, start: int, is_goal, guide) -> SearchResult:
+    """Best first search shared by astar and nearest_match."""
+    require_on_map(graph, start)
     best_known = {start: 0.0}       # shortest drive found so far to each intersection
     came_from = {}
     done = set()
@@ -67,8 +70,8 @@ def astar(graph, start: int, goal: int) -> SearchResult:
         _, _, node = heapq.heappop(open_list)
         if node in done:
             continue  # an older, longer entry for a node already finished
-        if node == goal:
-            route = Route(rebuild_path(came_from, goal), best_known[goal])
+        if is_goal(node):
+            route = Route(rebuild_path(came_from, node), best_known[node])
             return SearchResult(route, expanded)
         done.add(node)
         expanded += 1
@@ -83,3 +86,20 @@ def astar(graph, start: int, goal: int) -> SearchResult:
                 added += 1
 
     return SearchResult(None, expanded)
+
+
+def astar(graph, start: int, goal: int) -> SearchResult:
+    require_on_map(graph, start)
+    if goal not in graph:
+        return SearchResult(None, 0)  # for example a rival vault not seen yet
+    goal_xy = node_xy(graph, goal)
+
+    def guide(node: int) -> float:
+        return GUIDE_SCALE * distance(node_xy(graph, node), goal_xy)
+
+    return search(graph, start, lambda node: node == goal, guide)
+
+
+def nearest_match(graph, start: int, is_match) -> SearchResult:
+    """Route to the closest intersection (by driving) where is_match(node) is True."""
+    return search(graph, start, is_match, lambda node: 0.0)

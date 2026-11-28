@@ -4,8 +4,10 @@ Rules (CLAUDE.md):
 * At the start a bank knows nothing of the roads, not even where its own
   ATMs are.
 * Every Ultima sees everything within its vision circle (150 m).
-* An intersection is known once any Ultima of the bank has seen it.
-  A street is known once both of its end intersections are known.
+* An intersection is seen once any Ultima of the bank has seen it.
+  A street is known once one of its end intersections is seen: an Ultima
+  sees a street leave a nearby intersection and where it leads. So the far
+  end of a known street can be a spot the bank has not seen yet.
   Brains plan routes only on known streets.
 * Seeing an ATM's intersection reveals the ATM and its owner; the same
   for shops.
@@ -89,11 +91,26 @@ class Knowledge:
     seen_nodes: set = field(default_factory=set)
     atm_owner: dict = field(default_factory=dict)   # ATM node -> bank, once seen
     shops: set = field(default_factory=set)
+    # The known streets as their own small map, grown as the bank sees more.
+    # A real graph (not a filtered view of the full map) keeps route search fast.
+    streets: nx.MultiDiGraph = field(default_factory=nx.MultiDiGraph, compare=False, repr=False)
 
 
 def known_map(graph, knowledge: Knowledge) -> nx.MultiDiGraph:
-    """The streets this bank knows: those with both ends seen."""
-    return graph.subgraph(knowledge.seen_nodes)
+    """The streets this bank knows: those with at least one end seen."""
+    return knowledge.streets
+
+
+def add_streets_of(graph, streets: nx.MultiDiGraph, node: int) -> None:
+    """Add every street touching this intersection, both directions, with its ends."""
+    for neighbor in graph[node]:
+        for end in (node, neighbor):
+            if end not in streets:
+                streets.add_node(end, **graph.nodes[end])
+        for start, end in ((node, neighbor), (neighbor, node)):
+            for key, data in graph[start][end].items():
+                if not streets.has_edge(start, end, key):
+                    streets.add_edge(start, end, key, **data)
 
 
 def learn(state, knowledge: Knowledge, nodes: list) -> None:
@@ -102,6 +119,7 @@ def learn(state, knowledge: Knowledge, nodes: list) -> None:
         if node in knowledge.seen_nodes:
             continue
         knowledge.seen_nodes.add(node)
+        add_streets_of(state.graph, knowledge.streets, node)
         if node in state.atms_by_node:
             knowledge.atm_owner[node] = state.atms_by_node[node].bank
         if node in shop_nodes:

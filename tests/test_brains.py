@@ -89,7 +89,7 @@ def test_view_clock_and_own_bank(state):
     assert view.vault_nodes == tuple(b.vault.node for b in state.banks)
     assert [u.id for u in view.ultimas] == [u.id for u in bank.ultimas]
     assert view.known_nodes == bank.knowledge.seen_nodes
-    assert set(view.known_map.nodes) == bank.knowledge.seen_nodes
+    assert view.known_map.nodes == bank.knowledge.streets.nodes
 
 
 # Hidden information
@@ -101,7 +101,7 @@ def field_names(cls):
 def test_view_holds_exactly_the_allowed_information():
     """A whitelist: adding anything to the view must be a conscious change here."""
     assert field_names(BankView) == {
-        "bank", "day", "tick", "ticks_left", "vault_node", "vault_cash", "vault_nodes",
+        "bank", "day", "tick", "ticks_left", "vision_m", "vault_node", "vault_cash", "vault_nodes",
         "ultimas", "known_nodes", "known_map", "atm_owners", "shops", "atm_cash_here", "enemies"}
     # Enemies: no exact cargo, ammo or fill rates, only a rough cargo label.
     assert field_names(EnemySighting) == {
@@ -130,13 +130,6 @@ def test_view_is_a_copy_the_brain_cannot_change_the_game(state):
         view.known_map.add_edge(1, 2)
     view.atm_owners[123] = 0
     assert 123 not in state.banks[0].knowledge.atm_owner
-
-
-def test_view_does_not_grow_when_the_bank_learns_more(state):
-    view = view_of(state, 0)
-    before = len(view.known_map)
-    state.banks[0].knowledge.seen_nodes.update(state.graph.nodes)
-    assert len(view.known_map) == before
 
 
 # Enemies in vision
@@ -187,11 +180,11 @@ def test_order_for_another_banks_ultima_is_refused(state):
         brain_controller(brains)(state)
 
 
-def test_move_to_unseen_intersections_is_refused(state):
+def test_move_off_the_known_streets_is_refused(state):
     bank = state.banks[0]
-    unseen = next(node for node in state.graph.nodes if node not in bank.knowledge.seen_nodes)
-    brains = [FixedOrdersBrain({bank.ultimas[0].id: Move((unseen,))})] + [IdleBrain() for _ in range(4)]
-    with pytest.raises(ValueError, match="not seen"):
+    unknown = next(node for node in state.graph.nodes if node not in bank.knowledge.streets)
+    brains = [FixedOrdersBrain({bank.ultimas[0].id: Move((unknown,))})] + [IdleBrain() for _ in range(4)]
+    with pytest.raises(ValueError, match="no known street"):
         brain_controller(brains)(state)
 
 

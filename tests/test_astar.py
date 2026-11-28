@@ -64,17 +64,17 @@ def test_expands_no_more_nodes_than_a_search_without_the_guide(graph):
 def test_search_uses_only_the_known_map():
     state = create_state_from_file(1)
     bank = state.banks[0]
-    known = state.graph.subgraph(bank.knowledge.seen_nodes)
+    known = bank.knowledge.streets
     for node in sorted(known.nodes)[:50]:
         route = astar(known, bank.vault.node, node).route
         if route is not None:
-            assert set(route.path) <= bank.knowledge.seen_nodes
+            assert set(route.path) <= set(known.nodes)
 
 
 def test_unseen_goal_has_no_route_and_unseen_start_is_an_error():
     state = create_state_from_file(1)
     bank = state.banks[0]
-    known = state.graph.subgraph(bank.knowledge.seen_nodes)
+    known = bank.knowledge.streets
     rival_vault = state.banks[1].vault.node
     assert astar(known, bank.vault.node, rival_vault).route is None
     with pytest.raises(ValueError, match="known map"):
