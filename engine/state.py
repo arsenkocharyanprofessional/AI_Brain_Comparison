@@ -77,7 +77,7 @@ class GameState:
     events: list = field(default_factory=list, compare=False, repr=False)
     node_grid: NodeGrid | None = field(default=None, compare=False, repr=False)
     shot_seed: int = 0        # dice for shots; the layout seed, so every rotation rolls the same
-    shot_dice: dict = field(default_factory=dict, compare=False, repr=False)  # Ultima id -> Random
+    shot_dice: dict = field(default_factory=dict, compare=False, repr=False)  # Ultima id (or "loot ties") -> Random
 
 
 def draw_fill_rates(layout: Layout) -> list[list[float]]:

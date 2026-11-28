@@ -4,7 +4,7 @@ A week is 5 days (Monday to Friday) of 600 ticks each. Every tick:
   1. ATMs fill.
   2. Every Ultima's action is resolved, all from the same starting snapshot,
      in this fixed order: shots, handovers, movement, collection, automatic
-     vault drop off. (Each phase is added in its own build step.)
+     vault drop off, then repair and ammo at the vault.
   3. Every Ultima looks around, and its bank learns what it sees.
 After the last tick of a day comes the day end. After Friday the game is over.
 """
@@ -17,6 +17,7 @@ from engine.events import log_event
 from engine.movement import move
 from engine.shooting import reload_tick, shoot_all
 from engine.state import GameState
+from engine.vault import service_at_vault
 from engine.view import ultima_positions
 from engine.vision import update_knowledge
 
@@ -103,6 +104,7 @@ def play_tick(state: GameState, actions: dict | None = None) -> None:
     movement_phase(state, actions)
     collection_phase(state, actions)
     drop_off_phase(state)
+    service_at_vault(state)   # repair and ammo for Ultimas parked at their vault
     update_knowledge(state)   # everyone looks around from their new spot
     reload_tick(state)
     respawn_tick(state)

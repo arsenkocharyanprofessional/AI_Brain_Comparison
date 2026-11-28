@@ -30,6 +30,8 @@ SHOT_RANGE_M = 50
 LINE_OF_FIRE_STRAIGHTNESS = 0.95  # straight line at least this share of the road path
 CARGO_CAPACITY = 600
 RESPAWN_TICKS = 40
+REPAIR_HP_PER_TICK = 4        # while parked at the own vault
+AMMO_PRICE = 1                # cash per shot, refilled at the own vault
 LOOT_SHARE = 0.6             # killer's share of the victim's cargo, if it fits
 VISION_M = 150                # setup option; experiments always use 150
 

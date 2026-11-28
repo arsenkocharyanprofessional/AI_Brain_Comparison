@@ -1,5 +1,7 @@
 """Step 5.3 check: death, loot and respawn."""
 
+import random
+
 import pytest
 
 from engine import rules
@@ -65,12 +67,21 @@ def test_killing_each_other_nobody_loots(duel):
 
 
 def test_top_damage_dealer_is_the_killer():
-    assert killer_of({"B0-U0": 20, "B2-U1": 40}) == "B2-U1"
-    assert killer_of({"B3-U0": 20, "B2-U1": 20}) == "B2-U1"      # tie: lowest id
-    assert killer_of({"B3-U0": 0, "B2-U1": 20}) == "B2-U1"       # a miss deals nothing
+    dice = random.Random(0)
+    assert killer_of({"B0-U0": 20, "B2-U1": 40}, dice) == "B2-U1"
+    assert killer_of({"B3-U0": 0, "B2-U1": 20}, dice) == "B2-U1"       # a miss deals nothing
 
 
-def test_two_shooters_tie_lowest_id_loots(duel):
+def test_a_tie_is_a_fair_coin_flip():
+    dice = random.Random(0)
+    picks = [killer_of({"B0-U0": 20, "B2-U1": 20}, dice) for _ in range(4000)]
+    assert picks.count("B0-U0") / len(picks) == pytest.approx(0.5, abs=0.03)
+    # Same seed, same picks, whatever order the shooters come in.
+    first = killer_of({"B2-U1": 20, "B0-U0": 20}, random.Random(0))
+    assert first == killer_of({"B0-U0": 20, "B2-U1": 20}, random.Random(0))
+
+
+def test_two_shooters_tie_one_of_them_loots(duel):
     state, a, b = duel
     c = on_street(2, b.edge, b.progress_m + 10)          # a third bank, 10 m behind b
     state.banks[2].ultimas[0] = c
@@ -78,7 +89,8 @@ def test_two_shooters_tie_lowest_id_loots(duel):
     b.hp, b.cargo = 40, 100
     play_tick(state, {a.id: Shoot(b.id), c.id: Shoot(b.id)})
     assert b.is_dead
-    assert a.cargo == pytest.approx(60) and c.cargo == 0
+    assert sorted([a.cargo, c.cargo]) == [0, pytest.approx(60)]
+    assert last_event(state, "death")["killer"] in (a.id, c.id)
 
 
 def test_respawn_at_vault_after_40_ticks(duel):

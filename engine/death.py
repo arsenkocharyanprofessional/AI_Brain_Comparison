@@ -2,8 +2,9 @@
 
 * An Ultima dies when its HP reaches 0.
 * The killer is the Ultima that did the most damage to it in that tick
-  (several may hit it at once). With a tie, the lowest id wins, so the
-  result never depends on luck outside the dice.
+  (several may hit it at once). A tie is settled by a fair coin flip from
+  the game's own seeded dice, so no seat is favoured and a replay is still
+  always the same.
 * The killer takes 60 percent of the victim's cargo, as much as fits in its
   free space; the rest is lost. If the killer died in the same tick (two
   Ultimas killing each other), nobody loots and both cargos are lost.
@@ -13,15 +14,27 @@
   brings everyone home anyway, the dead included.
 """
 
+import random
+
 from engine import rules
 from engine.events import log_event
 from engine.state import GameState, Ultima
 
 
-def killer_of(damage_by_shooter: dict) -> str:
-    """The shooter who did the most damage this tick; lowest id on a tie."""
+def killer_of(damage_by_shooter: dict, tie_dice: random.Random) -> str:
+    """The shooter who did the most damage this tick; a fair coin flip on a tie."""
     most = max(damage_by_shooter.values())
-    return min(shooter for shooter, dealt in damage_by_shooter.items() if dealt == most)
+    top = sorted(shooter for shooter, dealt in damage_by_shooter.items() if dealt == most)
+    if len(top) == 1:
+        return top[0]
+    return tie_dice.choice(top)   # sorted first, so the same seed always picks the same one
+
+
+def tie_dice(state: GameState) -> random.Random:
+    """Dice used only for loot ties, kept apart from every Ultima's shot dice."""
+    if "loot ties" not in state.shot_dice:
+        state.shot_dice["loot ties"] = random.Random(f"loot-ties-{state.shot_seed}")
+    return state.shot_dice["loot ties"]
 
 
 def loot(victim: Ultima, killer: Ultima) -> float:
@@ -40,7 +53,7 @@ def resolve_deaths(state: GameState, ultimas: dict, damage_by_target: dict) -> N
     victims = [target_id for target_id in damage_by_target if ultimas[target_id].hp == 0]
     for victim_id in victims:
         victim = ultimas[victim_id]
-        killer_id = killer_of(damage_by_target[victim_id])
+        killer_id = killer_of(damage_by_target[victim_id], tie_dice(state))
         killer_died_too = killer_id in victims
         taken = 0.0 if killer_died_too else loot(victim, ultimas[killer_id])
         log_event(state, "death", victim=victim_id, killer=killer_id,
