@@ -20,3 +20,6 @@ experiments/output/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Replays are made again with: python -m app.make_replay --layout N
+data/replays/

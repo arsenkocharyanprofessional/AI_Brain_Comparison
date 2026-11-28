@@ -53,6 +53,14 @@ def test_replay_has_a_frame_per_tick_and_the_layout(game):
     assert all(len(f["ultimas"]) == len(replay["meta"]["ultimas"]) for f in replay["frames"])
 
 
+def test_replay_names_the_brain_of_each_bank(game):
+    _, _, replay = game
+    assert replay["meta"]["brains"] == ["Script"] * rules.NUM_BANKS
+    recorder = Recorder(["Planner", "Greedy", "Planner", "Planner", "Planner"])
+    recorder.record(create_state_from_file(1))
+    assert recorder.meta["brains"] == ["Planner", "Greedy", "Planner", "Planner", "Planner"]
+
+
 def test_final_frame_matches_the_game(game):
     state, _, replay = game
     last = replay["frames"][-1]
