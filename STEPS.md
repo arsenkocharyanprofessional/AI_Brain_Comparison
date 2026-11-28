@@ -36,7 +36,7 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 ## Stage 4: First viewer
 * [x] 4.1 Small Python backend that serves replay files. Done when: browser fetches a replay as JSON.
 * [x] 4.2 Leaflet map with roads, vaults, ATMs, shops. Done when: layout shows on the real map.
-* [ ] 4.3 Animated Ultimas with play, pause, speed, scrub. Done when: a full replay plays smoothly.
+* [x] 4.3 Animated Ultimas with play, pause, speed, scrub. Done when: a full replay plays smoothly.
 * [ ] 4.4 Live cash chart and event list. Done when: chart matches final scores.
 
 ## Stage 5: Combat, repair, shops

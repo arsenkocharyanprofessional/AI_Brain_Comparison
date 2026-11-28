@@ -15,6 +15,22 @@
     <label>Replay <select id="replay-picker"></select></label>
     <span id="summary">Loading the list of replays ...</span>
   </header>
+  <div id="controls">
+    <button id="play" type="button">Play</button>
+    <label>Speed
+      <select id="speed">
+        <option value="5">5 ticks per second</option>
+        <option value="10">10 ticks per second</option>
+        <option value="25" selected>25 ticks per second</option>
+        <option value="50">50 ticks per second</option>
+        <option value="100">100 ticks per second</option>
+        <option value="200">200 ticks per second</option>
+      </select>
+    </label>
+    <input id="time" type="range" min="0" max="0" value="0" aria-label="Time">
+    <span id="clock"></span>
+    <span class="hint">Space: play or pause. Arrow keys: one tick.</span>
+  </div>
   <main>
     <div id="map"></div>
     <aside>
@@ -25,6 +41,7 @@
         <li><span class="symbol vault"></span> Vault, with its safe zone</li>
         <li><span class="symbol atm"></span> ATM, coloured by owner</li>
         <li><span class="symbol shop"></span> Shop, with its safe zone</li>
+        <li><span class="symbol ultima">1</span> Ultima, coloured by bank</li>
       </ul>
     </aside>
   </main>

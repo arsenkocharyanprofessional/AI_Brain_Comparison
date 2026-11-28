@@ -85,6 +85,18 @@ aside li {
   box-shadow: 0 0 0 1px #222;
 }
 
+.symbol.ultima {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #888;
+  color: #fff;
+  font-size: 10px;
+  font-weight: bold;
+  text-align: center;
+  line-height: 14px;
+}
+
 .symbol.shop {
   background: #fff;
   transform: rotate(45deg);
@@ -109,4 +121,44 @@ aside li {
   border: 2px solid #222;
   background: #fff;
   transform: rotate(45deg);
+}
+
+.ultima-icon div {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #222;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 10px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Playback controls */
+
+#controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px;
+  border-bottom: 1px solid #ddd;
+}
+
+#play {
+  width: 70px;
+}
+
+#time {
+  flex: 1;
+}
+
+#clock {
+  width: 190px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  color: #666;
 }
