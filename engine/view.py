@@ -47,6 +47,12 @@ class OwnUltima:
     targets: tuple[str, ...]  # ids of enemies in line of fire right now
     shot_by: tuple[str, ...]  # ids of enemies that shot at it last tick, hit or miss
     respawn_left: int         # dead while above 0: ticks until it is back at the vault
+    upgrades: dict            # upgrade name -> tier bought (1 to 3)
+    top_speed: float          # stats after upgrades
+    cargo_capacity: float
+    armor: int
+    firepower: int
+    max_ammo: int
 
 
 @dataclass(frozen=True)
@@ -97,7 +103,8 @@ def own_ultima(ultima: Ultima, positions: dict, targets: dict) -> OwnUltima:
     return OwnUltima(ultima.id, ultima.node, ultima.edge, ultima.progress_m,
                      positions[ultima.id], ultima.hp, ultima.ammo, ultima.cargo,
                      ultima.reload_left, targets[ultima.id], ultima.shot_by,
-                     ultima.respawn_left)
+                     ultima.respawn_left, dict(ultima.upgrades), ultima.top_speed,
+                     ultima.cargo_capacity, ultima.armor, ultima.firepower, ultima.max_ammo)
 
 
 def enemies_in_vision(state: GameState, bank: Bank, positions: dict) -> tuple[EnemySighting, ...]:

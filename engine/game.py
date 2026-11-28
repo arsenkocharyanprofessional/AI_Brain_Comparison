@@ -3,19 +3,20 @@
 A week is 5 days (Monday to Friday) of 600 ticks each. Every tick:
   1. ATMs fill.
   2. Every Ultima's action is resolved, all from the same starting snapshot,
-     in this fixed order: shots, handovers, movement, collection, automatic
-     vault drop off, then repair and ammo at the vault.
+     in this fixed order: shots, handovers, movement, collection, shop
+     purchases, automatic vault drop off, then repair and ammo at the vault.
   3. Every Ultima looks around, and its bank learns what it sees.
 After the last tick of a day comes the day end. After Friday the game is over.
 """
 
 from engine import rules
-from engine.actions import Collect, Move, Shoot
+from engine.actions import Buy, Collect, Move, Shoot
 from engine.cash import collect, drop_off
 from engine.death import respawn, respawn_tick
 from engine.events import log_event
 from engine.movement import move
 from engine.shooting import reload_tick, shoot_all
+from engine.shop import buy
 from engine.state import GameState
 from engine.vault import service_at_vault
 from engine.view import ultima_positions
@@ -88,6 +89,13 @@ def collection_phase(state: GameState, actions: dict) -> None:
             log_event(state, "collect", ultima=ultima.id, atm=ultima.node, amount=amount)
 
 
+def buying_phase(state: GameState, actions: dict) -> None:
+    for ultima in all_ultimas(state):
+        action = actions.get(ultima.id)
+        if isinstance(action, Buy):
+            buy(state, ultima, action.upgrade)
+
+
 def drop_off_phase(state: GameState) -> None:
     for ultima in all_ultimas(state):
         amount = drop_off(state, ultima)
@@ -103,6 +111,7 @@ def play_tick(state: GameState, actions: dict | None = None) -> None:
     # Handovers come with the Convoy (stage 6).
     movement_phase(state, actions)
     collection_phase(state, actions)
+    buying_phase(state, actions)
     drop_off_phase(state)
     service_at_vault(state)   # repair and ammo for Ultimas parked at their vault
     update_knowledge(state)   # everyone looks around from their new spot

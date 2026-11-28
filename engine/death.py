@@ -39,7 +39,7 @@ def tie_dice(state: GameState) -> random.Random:
 
 def loot(victim: Ultima, killer: Ultima) -> float:
     """Move the killer's share of the victim's cargo. Returns the amount taken."""
-    free_space = rules.CARGO_CAPACITY - killer.cargo
+    free_space = killer.cargo_capacity - killer.cargo
     taken = min(rules.LOOT_SHARE * victim.cargo, free_space)
     killer.cargo += taken
     return taken
@@ -67,7 +67,7 @@ def respawn(ultima: Ultima, vault_node: int) -> None:
     ultima.edge = None
     ultima.progress_m = 0.0
     ultima.hp = rules.MAX_HP
-    ultima.ammo = rules.MAX_AMMO
+    ultima.ammo = ultima.max_ammo
     ultima.cargo = 0.0
     ultima.reload_left = 0
     ultima.shot_by = ()

@@ -76,7 +76,7 @@ def shoot_all(state: GameState, shots: dict, positions: dict) -> None:
         target.shot_by += (shooter_id,)
         meters = distance(positions[shooter_id], positions[target_id])
         hit = dice(state, shooter).random() < hit_chance(meters)
-        dealt = damage(rules.FIREPOWER, rules.ARMOR) if hit else 0
+        dealt = damage(shooter.firepower, target.armor) if hit else 0
         damage_by_target.setdefault(target_id, {})[shooter_id] = dealt
         log_event(state, "shot", shooter=shooter_id, target=target_id,
                   meters=round(meters, 1), hit=hit, damage=dealt)

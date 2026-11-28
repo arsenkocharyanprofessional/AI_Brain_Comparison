@@ -93,7 +93,7 @@ class Greedy(Brain):
         return emptied is None or global_tick(view) - emptied >= RECENTLY_EMPTIED_TICKS
 
     def pick_target(self, view, ultima) -> None:
-        cargo_full = ultima.cargo >= rules.CARGO_CAPACITY - FULL_EPSILON
+        cargo_full = ultima.cargo >= ultima.cargo_capacity - FULL_EPSILON
         atm = None
         if not cargo_full and any(self.worth_a_visit(view, node) for node in view.atm_owners):
             result = nearest_match(view.known_map, heading_to(ultima), lambda n: self.worth_a_visit(view, n))
@@ -114,5 +114,5 @@ class Greedy(Brain):
         if home.route is None:
             return False
         meters = meters_to_heading(view, ultima) + route.length_m + home.route.length_m
-        ticks = meters / speed_with_cargo(rules.CARGO_CAPACITY) + 1
+        ticks = meters / speed_with_cargo(ultima.cargo_capacity, ultima.cargo_capacity, ultima.top_speed) + 1
         return ticks <= view.ticks_left - TIME_MARGIN_TICKS

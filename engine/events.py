@@ -13,6 +13,7 @@ Event types so far:
   death         victim, killer, loot, lost   loot went to the killer, lost is gone
   respawn       ultima                  back at its vault after being dead
   ammo_bought   ultima, shots, cost     ammo refilled at the vault, paid from vault cash
+  buy           ultima, upgrade, tier, price   a shop upgrade, paid from vault cash
 """
 
 from engine.state import GameState

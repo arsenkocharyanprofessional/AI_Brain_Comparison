@@ -35,5 +35,17 @@ AMMO_PRICE = 1                # cash per shot, refilled at the own vault
 LOOT_SHARE = 0.6             # killer's share of the victim's cargo, if it fits
 VISION_M = 150                # setup option; experiments always use 150
 
+# Shops: 5 upgrades x 3 tiers, bought per Ultima, lasting all week.
+# Each list is the stat at tier 0 (no upgrade), 1, 2 and 3.
+UPGRADE_LEVELS = {
+    "speed": (SPEED_M_PER_TICK, 38, 41, 44),
+    "cargo": (CARGO_CAPACITY, 750, 900, 1050),
+    "armor": (ARMOR, 8, 11, 14),
+    "firepower": (FIREPOWER, 30, 35, 40),
+    "ammo": (MAX_AMMO, 16, 20, 24),
+}
+UPGRADE_PRICES = (100, 150, 200)   # tier 1, 2, 3; the same for every upgrade (step 5.6, measured)
+VAULT_RESERVE = 300                # a purchase never takes the vault below this
+
 # What a bank sees of enemies in vision
 HEAVY_CARGO_FROM = 300        # cargo label: empty at 0, light below this, heavy from this

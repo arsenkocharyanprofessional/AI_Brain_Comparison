@@ -31,3 +31,11 @@ class Shoot:
     needs ammo and must have finished reloading."""
 
     target: str
+
+
+@dataclass(frozen=True)
+class Buy:
+    """Buy the next tier of this upgrade at the shop the Ultima stands at
+    ("speed", "cargo", "armor", "firepower" or "ammo")."""
+
+    upgrade: str

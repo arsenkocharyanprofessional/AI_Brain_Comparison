@@ -20,7 +20,7 @@ def repair(ultima: Ultima) -> None:
 
 def refill_ammo(ultima: Ultima, vault: Vault) -> int:
     """Buy missing shots from the vault. Returns how many were bought."""
-    missing = rules.MAX_AMMO - ultima.ammo
+    missing = ultima.max_ammo - ultima.ammo
     affordable = int(vault.cash // rules.AMMO_PRICE)
     bought = min(missing, affordable)
     ultima.ammo += bought

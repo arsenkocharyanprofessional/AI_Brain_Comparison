@@ -49,10 +49,36 @@ class Ultima:
     reload_left: int = 0      # ticks before it may shoot again (0 = ready)
     shot_by: tuple = ()       # ids of enemies that shot at it last tick, hit or miss
     respawn_left: int = 0     # dead while above 0: ticks until it comes back at its vault
+    upgrades: dict = field(default_factory=dict)   # upgrade name -> tier bought (1 to 3)
 
     @property
     def is_dead(self) -> bool:
         return self.respawn_left > 0
+
+    # Stats, after any shop upgrades (rules.UPGRADE_LEVELS)
+
+    def stat(self, upgrade: str):
+        return rules.UPGRADE_LEVELS[upgrade][self.upgrades.get(upgrade, 0)]
+
+    @property
+    def top_speed(self) -> float:
+        return self.stat("speed")
+
+    @property
+    def cargo_capacity(self) -> float:
+        return self.stat("cargo")
+
+    @property
+    def armor(self) -> int:
+        return self.stat("armor")
+
+    @property
+    def firepower(self) -> int:
+        return self.stat("firepower")
+
+    @property
+    def max_ammo(self) -> int:
+        return self.stat("ammo")
 
 
 @dataclass

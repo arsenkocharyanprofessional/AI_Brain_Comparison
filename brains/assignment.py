@@ -43,6 +43,8 @@ class Worker:
     id: str
     start: int                # intersection it leaves from
     cargo: float              # cash already on board
+    capacity: float = rules.CARGO_CAPACITY      # after shop upgrades
+    top_speed: float = rules.SPEED_M_PER_TICK   # after shop upgrades
 
 
 @dataclass(frozen=True)
@@ -95,7 +97,7 @@ class AtmProblem:
         cargo = worker.cargo
         here = worker.start
         for atm in order + [self.vault]:
-            ticks += self.meters(here, atm) / speed_with_cargo(cargo)
+            ticks += self.meters(here, atm) / speed_with_cargo(cargo, worker.capacity, worker.top_speed)
             if atm != self.vault:
                 cargo += self.expected_cash[atm]
                 ticks += 1
@@ -104,7 +106,7 @@ class AtmProblem:
 
     def fits(self, worker: Worker, atms: list) -> bool:
         cash = sum(self.expected_cash[atm] for atm in atms)
-        if worker.cargo + cash > rules.CARGO_CAPACITY + CASH_EPSILON:
+        if worker.cargo + cash > worker.capacity + CASH_EPSILON:
             return False
         return self.trip_ticks(worker, atms) <= self.ticks_left
 
