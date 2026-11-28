@@ -8,14 +8,15 @@ Each Ultima acts on its own, with no plan and no teamwork:
 
 Its only memory: it skips ATMs its bank emptied in the last
 RECENTLY_EMPTIED_TICKS ticks. Without that it would keep collecting
-crumbs at the same nearest ATM. It uses the default fight rule (stage 5)
-and never buys.
+crumbs at the same nearest ATM. It uses the default fight rule
+(brains/fighting.py) and never buys.
 """
 
 from brains.astar import astar, nearest_match
 from brains.base import Brain
 from brains.driving import Driver, meters_to_heading, standing_at
 from brains.exploration import FrontierExplorer, heading_to
+from brains.fighting import FightRule, living_only, without
 from brains.fill_rates import global_tick
 from engine import rules
 from engine.actions import Collect
@@ -32,6 +33,7 @@ class Greedy(Brain):
     def __init__(self):
         self.explorer = FrontierExplorer()
         self.driver = Driver()
+        self.fight = FightRule(self.driver)
         self.targets = {}           # Ultima id -> ATM it drives to, or the vault when going home
         self.emptied_at = {}        # ATM node -> global tick its bank last collected there
         self.day = None
@@ -41,6 +43,22 @@ class Greedy(Brain):
         if view.day != self.day:
             self.day = view.day
             self.targets.clear()    # everyone starts the day at the vault
+        for ultima in view.ultimas:
+            if ultima.respawn_left > 0:
+                self.forget(ultima.id)
+        view = living_only(view)
+        fight_orders = self.fight.orders(view)
+        for ultima_id in self.fight.fleeing:
+            self.forget(ultima_id)  # the fight rule drives it home; it picks a new target later
+        orders = self.plan_orders(without(view, fight_orders))
+        orders.update(fight_orders)
+        return orders
+
+    def forget(self, ultima_id) -> None:
+        self.targets.pop(ultima_id, None)
+        self.explorer.forget(ultima_id)
+
+    def plan_orders(self, view) -> dict:
         orders, exploring = {}, set()
         for ultima in view.ultimas:
             order = self.collect_or_arrive(view, ultima)

@@ -44,7 +44,7 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 * [x] 5.2 Shooting, linear hit chance by distance, damage = firepower minus armor (minimum 5), ammo, reload, one action per tick. Done when: a scripted duel ends as expected on average.
 * [x] 5.3 Death, looting, respawn. Done when: loot and respawn numbers match the rules in tests.
 * [x] 5.4 Repair and ammo refill at the vault. Done when: parked Ultima gains 4 HP per tick and pays for ammo.
-* [ ] 5.5 Default fight rule in the shared base (shoot back, flee at low HP). Done when: Planners survive attacks more often than standing still.
+* [x] 5.5 Default fight rule in the shared base (shoot back, flee at low HP). Done when: Planners survive attacks more often than standing still.
 * [ ] 5.6 Shops: upgrades, buy rule, reserve. Done when: brains buy early and stop near Friday.
 * [ ] 5.7 Viewer: HP, ammo, cargo bars, shots and deaths shown. Done when: a fight is clearly visible in the replay.
 * [ ] GATE B: fights happen often enough to matter (count them per game).

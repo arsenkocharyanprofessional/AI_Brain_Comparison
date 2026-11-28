@@ -19,14 +19,18 @@ Ultima has no trip (ATMs keep filling).
 
 A trip can be dropped at any moment: its unvisited ATMs simply go back to
 the pool for the next CSP run, and the Ultima drives home with what it
-carries. Today this happens when the cargo is full or the trip would end
-too late. Fight rules (stage 5) will use the same drop_stops.
+carries. This happens when the cargo is full, the trip would end too
+late, or the default fight rule (brains/fighting.py) sends it fleeing home.
+The fight rule decides first each tick; Ultimas it takes over (fighting,
+fleeing, repairing) are left out of planning for that tick. A dead Ultima
+loses its trip, and its ATMs go back to the pool.
 """
 
 from brains.assignment import AtmProblem, Worker, assign_atms
 from brains.base import Brain
 from brains.driving import Driver, standing_at
 from brains.exploration import FrontierExplorer, heading_to
+from brains.fighting import FightRule, living_only, without
 from brains.fill_rates import FillRateLearner, global_tick
 from engine import rules
 from engine.actions import Collect
@@ -50,12 +54,17 @@ class Planner(Brain):
         self.learner = FillRateLearner()
         self.explorer = FrontierExplorer()
         self.driver = Driver()
+        self.fight = self.make_fight_rule()
         self.trips = {}             # Ultima id -> ATMs still to visit; [] means driving home
         self.day = None
         self.own_atms_known = 0
         self.last_plan_tick = None
+        self.scout_id = None
         self.csp_nodes = 0          # thinking cost: CSP search nodes
         self.measure_nodes = 0      # thinking cost: nodes used to measure drives
+
+    def make_fight_rule(self) -> FightRule:
+        return FightRule(self.driver)
 
     # Each tick
 
@@ -63,6 +72,30 @@ class Planner(Brain):
         if view.day != self.day:
             self.start_day(view)
         self.learner.observe(view)
+        self.forget_the_dead(view)
+        view = living_only(view)
+        fight_orders = self.fight.orders(view)
+        for ultima_id in self.fight.fleeing:
+            self.stop_work(ultima_id)
+        orders = self.plan_orders(without(view, fight_orders))
+        orders.update(fight_orders)
+        return orders
+
+    def forget_the_dead(self, view) -> None:
+        for ultima in view.ultimas:
+            if ultima.respawn_left > 0:
+                self.trips.pop(ultima.id, None)   # its ATMs go back to the pool
+                self.explorer.forget(ultima.id)
+                self.fight.forget(ultima.id)
+
+    def stop_work(self, ultima_id) -> None:
+        """Fleeing: drop the trip (or stop exploring); the fight rule drives it home."""
+        if ultima_id in self.trips:
+            self.drop_stops(ultima_id)
+        self.explorer.forget(ultima_id)
+
+    def plan_orders(self, view) -> dict:
+        """Trips, exploring and waiting, for the Ultimas the fight rule left alone."""
         finished = self.finish_trips(view)
         orders = self.collect_orders(view)
         if self.should_plan(view, finished):
@@ -81,6 +114,7 @@ class Planner(Brain):
     def start_day(self, view) -> None:
         """Every Ultima starts the day at the vault, so old trips are void."""
         self.day = view.day
+        self.scout_id = view.ultimas[-1].id   # fixed, even when it is dead or fighting
         self.trips.clear()
         self.last_plan_tick = None
 
@@ -195,7 +229,7 @@ class Planner(Brain):
 
     def is_scout(self, view, ultima) -> bool:
         still_searching = len(self.learner.low) < ATMS_PER_BANK
-        return still_searching and ultima.id == view.ultimas[-1].id
+        return still_searching and ultima.id == self.scout_id
 
     def plan_trips(self, view) -> None:
         self.last_plan_tick = view.tick
