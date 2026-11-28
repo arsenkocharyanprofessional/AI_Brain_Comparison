@@ -87,3 +87,13 @@ def test_same_game_gives_identical_file(game, tmp_path):
     second_path = tmp_path / "again.json.gz"
     play_recorded_game(second_path)
     assert first_path.read_bytes() == second_path.read_bytes()
+
+
+def test_events_line_up_with_frames(game):
+    """The viewer shows an event logged in tick t of day d from frame
+    (d - 1) * 600 + t + 1 on; day end cash must match that frame exactly."""
+    _, _, replay = game
+    for event in replay["events"]:
+        if event["type"] == "day_end":
+            frame = (event["day"] - 1) * rules.TICKS_PER_DAY + event["tick"] + 1
+            assert replay["frames"][frame]["vault_cash"] == [round(cash, 1) for cash in event["vault_cash"]]

@@ -38,7 +38,7 @@ main {
 }
 
 aside {
-  width: 260px;
+  width: 340px;
   padding: 0 16px;
   overflow-y: auto;
   border-left: 1px solid #ddd;
@@ -161,4 +161,32 @@ aside li {
 
 .hint {
   color: #666;
+}
+
+/* Side panels drawn by panels.js */
+
+.cash {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-box {
+  position: relative;
+  height: 180px;
+}
+
+#events {
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: 12px;
+}
+
+#events li {
+  margin-bottom: 3px;
+}
+
+#events .swatch {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
 }

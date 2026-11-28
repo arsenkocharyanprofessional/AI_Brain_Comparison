@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Vault Wars replay viewer</title>
-  <!-- Leaflet is saved in the project, so the viewer works without internet
-       (only the background map pictures need it). -->
+  <!-- Leaflet and Chart.js are saved in the project, so the viewer works
+       without internet (only the background map pictures need it). -->
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="viewer.css">
 </head>
@@ -34,8 +34,11 @@
   <main>
     <div id="map"></div>
     <aside>
-      <h2>Banks</h2>
+      <h2>Banks and vault cash</h2>
       <ul id="legend"></ul>
+      <div class="chart-box"><canvas id="cash-chart"></canvas></div>
+      <h2>Events</h2>
+      <ul id="events"></ul>
       <h2>Map</h2>
       <ul class="symbols">
         <li><span class="symbol vault"></span> Vault, with its safe zone</li>
@@ -46,6 +49,8 @@
     </aside>
   </main>
   <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/chartjs/chart.umd.js"></script>
+  <script src="panels.js"></script>
   <script src="viewer.js"></script>
 </body>
 </html>

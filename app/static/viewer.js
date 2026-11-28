@@ -104,7 +104,9 @@ function fillLegend(meta) {
     const swatch = document.createElement("span");
     swatch.className = "swatch";
     swatch.style.background = BANK_COLORS[bank];
-    item.append(swatch, bankLabel(meta, bank));
+    const cash = document.createElement("span");
+    cash.className = "cash";  // filled in by panels.js as the replay plays
+    item.append(swatch, bankLabel(meta, bank), cash);
     legend.append(item);
   });
 }
@@ -187,6 +189,7 @@ function showTime(newTime) {
   });
   timeSlider.value = before;
   clock.textContent = clockText(before);
+  showPanels(before);
 }
 
 function setPlaying(shouldPlay) {
@@ -239,6 +242,7 @@ async function loadReplay(name) {
     drawRoads(await roadLines(meta.size_m));
     drawLayout(meta);
     drawUltimas();
+    setUpPanels();
     timeSlider.max = lastFrame();
     showTime(0);
     summary.textContent = "Layout seed " + meta.layout_seed + ", " + meta.size_m / 1000 + " km map";
