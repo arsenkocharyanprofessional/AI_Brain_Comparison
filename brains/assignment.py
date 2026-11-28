@@ -18,14 +18,17 @@ cash collected, then the shortest longest trip, which balances the work
 between Ultimas (branch and bound: a branch that cannot beat the best found
 so far is cut). It stops after MAX_NODES tries and returns the best so far.
 
-Trip times use a nearest neighbor visit order and the real cargo slowdown.
-The visit order is improved with 2 opt in its own step.
+Trip times use the real cargo slowdown. While searching, each trip is timed
+in its Nearest Neighbor order (fast, asked thousands of times). The chosen
+trips are then improved with 2 opt (brains/visit_order.py), which can only
+make them shorter.
 """
 
 import math
 from dataclasses import dataclass
 
 from brains.astar import drive_lengths
+from brains.visit_order import nearest_neighbor, two_opt
 from engine import rules
 from engine.movement import speed_with_cargo
 
@@ -49,6 +52,7 @@ class Assignment:
     skipped: tuple            # ATMs no Ultima takes this trip
     csp_nodes: int            # search nodes used by the CSP
     route_nodes: int          # search nodes used to measure drives
+    orders_tried: int         # visit orders 2 opt tried
 
 
 class AtmProblem:
@@ -77,25 +81,20 @@ class AtmProblem:
         return self.drive.get(a, {}).get(b, math.inf)
 
     def visit_order(self, worker: Worker, atms: list) -> list:
-        """Nearest neighbor: always drive to the closest ATM not visited yet."""
-        order = []
-        here = worker.start
-        left = sorted(atms)
-        while left:
-            closest = min(left, key=lambda atm: self.meters(here, atm))
-            order.append(closest)
-            left.remove(closest)
-            here = closest
-        return order
+        return nearest_neighbor(worker.start, atms, self.meters)
 
     def trip_ticks(self, worker: Worker, atms: list) -> float:
+        """Trip time in the Nearest Neighbor order."""
+        return self.ticks_in_order(worker, self.visit_order(worker, atms))
+
+    def ticks_in_order(self, worker: Worker, order: list) -> float:
         """Driving time with the cargo slowdown, plus one tick to collect at each ATM."""
-        if not atms:
+        if not order:
             return 0.0
         ticks = 0.0
         cargo = worker.cargo
         here = worker.start
-        for atm in self.visit_order(worker, atms) + [self.vault]:
+        for atm in order + [self.vault]:
             ticks += self.meters(here, atm) / speed_with_cargo(cargo)
             if atm != self.vault:
                 cargo += self.expected_cash[atm]
@@ -125,13 +124,23 @@ class Search:
         trips = {w.id: [] for w in problem.workers}
         self.backtrack(trips, domains, undecided=list(problem.atms), cash=0.0)
         _, _, best_trips = self.best
+        trips, trip_ticks = {}, {}
+        orders_tried = 0
+        for worker in problem.workers:
+            def trip_time(order, worker=worker):
+                return problem.ticks_in_order(worker, order)
+            order, tried = two_opt(problem.visit_order(worker, best_trips[worker.id]), trip_time)
+            trips[worker.id] = tuple(order)
+            trip_ticks[worker.id] = trip_time(order)
+            orders_tried += tried
         assigned = {atm for atms in best_trips.values() for atm in atms}
         return Assignment(
-            trips={w.id: tuple(problem.visit_order(w, best_trips[w.id])) for w in problem.workers},
-            trip_ticks={w.id: problem.trip_ticks(w, best_trips[w.id]) for w in problem.workers},
+            trips=trips,
+            trip_ticks=trip_ticks,
             skipped=tuple(atm for atm in problem.atms if atm not in assigned),
             csp_nodes=self.nodes,
             route_nodes=problem.route_nodes,
+            orders_tried=orders_tried,
         )
 
     def out_of_nodes(self) -> bool:

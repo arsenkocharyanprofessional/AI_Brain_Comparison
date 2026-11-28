@@ -57,7 +57,11 @@ def test_finds_the_same_best_answer_as_brute_force(state):
         best_cash, best_longest = brute_force_best(problem)
         cash = sum(expected_cash[atm] for trip in result.trips.values() for atm in trip)
         assert cash == pytest.approx(best_cash)
-        assert max(result.trip_ticks.values()) == pytest.approx(best_longest)
+        # The split is judged in Nearest Neighbor order; 2 opt then only shortens it.
+        workers_by_id = {worker.id: worker for worker in workers}
+        longest_in_search = max(problem.trip_ticks(workers_by_id[w], list(trip)) for w, trip in result.trips.items())
+        assert longest_in_search == pytest.approx(best_longest)
+        assert max(result.trip_ticks.values()) <= best_longest + 1e-6
 
 
 def test_every_known_atm_is_assigned_when_there_is_room(state):
