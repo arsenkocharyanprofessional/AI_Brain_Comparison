@@ -27,6 +27,7 @@ MIN_DAMAGE = 5
 MAX_AMMO = 12
 RELOAD_TICKS = 2
 SHOT_RANGE_M = 50
+LINE_OF_FIRE_STRAIGHTNESS = 0.95  # straight line at least this share of the road path
 CARGO_CAPACITY = 600
 VISION_M = 150                # setup option; experiments always use 150
 

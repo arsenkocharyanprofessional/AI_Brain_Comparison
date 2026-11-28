@@ -11,6 +11,7 @@ clear error instead of quietly ignoring it.
 
 from engine.actions import Collect, Move
 from engine.game import play_week
+from engine.line_of_fire import targets_in_line_of_fire
 from engine.state import Bank, GameState
 from engine.view import bank_view, ultima_positions
 
@@ -38,7 +39,8 @@ def brain_controller(brains: list):
 
     def controller(state: GameState) -> dict:
         positions = ultima_positions(state)
-        views = [bank_view(state, bank, positions) for bank in state.banks]
+        targets = targets_in_line_of_fire(state, positions)
+        views = [bank_view(state, bank, positions, targets) for bank in state.banks]
         actions = {}
         for bank, brain, view in zip(state.banks, brains, views):
             orders = brain.decide(view) or {}

@@ -8,7 +8,10 @@ Information and Fog):
 * every vault's location (public),
 * the cash in an own ATM, only while one of its Ultimas stands at it,
 * enemy Ultimas inside the vision circle of any of its Ultimas: id, bank,
-  position, HP and a rough cargo label (empty, light, heavy).
+  position, HP and a rough cargo label (empty, light, heavy),
+* for each own Ultima, the enemies it can shoot right now (line of fire,
+  engine/line_of_fire.py). A real robot sees down its street, so the engine
+  works this out once for everybody instead of in every brain.
 
 Hidden from every brain: ATM fill rates, rival ATM cash, rival vault cash
 and the exact cargo of enemies.
@@ -37,6 +40,7 @@ class OwnUltima:
     hp: int
     ammo: int
     cargo: float
+    targets: tuple[str, ...]  # ids of enemies in line of fire right now
 
 
 @dataclass(frozen=True)
@@ -83,9 +87,10 @@ def ultima_positions(state: GameState) -> dict:
     return {ultima.id: ultima_xy(state.graph, ultima) for bank in state.banks for ultima in bank.ultimas}
 
 
-def own_ultima(ultima: Ultima, positions: dict) -> OwnUltima:
+def own_ultima(ultima: Ultima, positions: dict, targets: dict) -> OwnUltima:
     return OwnUltima(ultima.id, ultima.node, ultima.edge, ultima.progress_m,
-                     positions[ultima.id], ultima.hp, ultima.ammo, ultima.cargo)
+                     positions[ultima.id], ultima.hp, ultima.ammo, ultima.cargo,
+                     targets[ultima.id])
 
 
 def enemies_in_vision(state: GameState, bank: Bank, positions: dict) -> tuple[EnemySighting, ...]:
@@ -113,8 +118,9 @@ def atm_cash_where_standing(state: GameState, bank: Bank) -> dict:
     return cash
 
 
-def bank_view(state: GameState, bank: Bank, positions: dict) -> BankView:
-    """positions: from ultima_positions(state), at this same moment."""
+def bank_view(state: GameState, bank: Bank, positions: dict, targets: dict) -> BankView:
+    """positions: from ultima_positions(state); targets: from
+    targets_in_line_of_fire(state, positions); both at this same moment."""
     knowledge = bank.knowledge
     known_nodes = frozenset(knowledge.seen_nodes)
     return BankView(
@@ -126,7 +132,7 @@ def bank_view(state: GameState, bank: Bank, positions: dict) -> BankView:
         vault_node=bank.vault.node,
         vault_cash=bank.vault.cash,
         vault_nodes=tuple(b.vault.node for b in state.banks),
-        ultimas=tuple(own_ultima(ultima, positions) for ultima in bank.ultimas),
+        ultimas=tuple(own_ultima(ultima, positions, targets) for ultima in bank.ultimas),
         known_nodes=known_nodes,
         # A read only view of the bank's street map. shortcut: it is not a
         # copy (copying every tick would be slow), so it grows when the bank
