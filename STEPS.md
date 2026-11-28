@@ -68,6 +68,7 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 * [ ] 8.4 Charts for the report and dashboard.
 
 ## Stage 9: App polish
+* [ ] 9.0 Viewer look and layout (Arsen's wishes after Stage 4): clearer switch between days, event list that keeps all earlier days (now only the newest 50), bigger cash chart, panels that can be resized (more room for chart and events, less for empty map), colours and symbols.
 * [ ] 9.1 Setup screen (pick layout, size, seed, seats, number of Ultimas per bank, vision range).
 * [ ] 9.2 Results dashboard.
 * [ ] 9.3 Fog view per bank.
