@@ -17,20 +17,12 @@ const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 // A canvas draws thousands of road lines much faster than one SVG element each.
 const map = L.map("map", { preferCanvas: true });
-const OSM_CREDIT = 'Map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-// Default background: a pale map with no shop or pharmacy symbols, so the
-// game's own symbols stand out (free for non commercial use, credit CARTO).
-const lightMap = L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-  maxZoom: 19,
-  subdomains: "abcd",
-  attribution: OSM_CREDIT + ', style by <a href="https://carto.com/attributions">CARTO</a>',
-}).addTo(map);
 const streetMap = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
-  attribution: OSM_CREDIT,
-});
+  attribution: 'Map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+}).addTo(map);
 const noBackground = L.layerGroup();
-L.control.layers({ "Light map": lightMap, "Street map": streetMap, "No background": noBackground }).addTo(map);
+L.control.layers({ "Street map": streetMap, "No background": noBackground }).addTo(map);
 L.control.scale({ imperial: false }).addTo(map);
 
 const roadsLayer = L.layerGroup().addTo(map);
