@@ -2,7 +2,7 @@
 // Ultimas played back tick by tick.
 
 // One colour per bank (seat), easy to tell apart, also for most colour blind viewers.
-const BANK_COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd"];
+const BANK_COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#e377c2", "#9467bd"];
 
 const picker = document.getElementById("replay-picker");
 const summary = document.getElementById("summary");
