@@ -97,6 +97,31 @@ aside li {
   line-height: 14px;
 }
 
+.symbol.bar {
+  width: 18px;
+  height: 4px;
+  border: none;
+}
+
+.symbol.shot {
+  width: 18px;
+  height: 0;
+  border: none;
+  border-top: 3px solid #222;
+}
+
+.symbol.shot.miss {
+  border-top: 2px dashed #222;
+}
+
+.symbol.dead {
+  width: 12px;
+  height: 12px;
+  border: none;
+  background: #999;
+  clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%);
+}
+
 .symbol.shop {
   background: #fff;
   transform: rotate(45deg);
@@ -123,9 +148,10 @@ aside li {
   transform: rotate(45deg);
 }
 
-.ultima-icon div {
+.ultima-icon .dot {
   width: 14px;
   height: 14px;
+  margin: 0 auto;
   border: 2px solid #222;
   border-radius: 50%;
   color: #fff;
@@ -134,6 +160,57 @@ aside li {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Three small bars under each Ultima: HP, ammo, cargo */
+.ultima-icon .bars {
+  margin-top: 2px;
+}
+
+.ultima-icon .bar {
+  display: block;
+  width: 24px;
+  height: 4px;
+  margin-bottom: 1px;
+  background: rgba(0, 0, 0, 0.35);
+  outline: 1px solid #fff;
+}
+
+.ultima-icon .bar i {
+  display: block;
+  height: 100%;
+}
+
+.ultima-icon .hp i,
+.symbol.bar.hp {
+  background: #2ecc40;
+}
+
+.ultima-icon .hp.low i {
+  background: #e74c3c;    /* at or below the flee level */
+}
+
+.ultima-icon .ammo i,
+.symbol.bar.ammo {
+  background: #111;
+}
+
+.ultima-icon .cargo i,
+.symbol.bar.cargo {
+  background: #f1c40f;
+}
+
+/* A dead Ultima: a grey cross where it died, until it respawns */
+.ultima-icon.dead .dot {
+  background: #999 !important;
+  color: #999;
+  border-color: #555;
+  border-radius: 0;
+  clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%);
+}
+
+.ultima-icon.dead .bars {
+  display: none;
 }
 
 /* Playback controls */

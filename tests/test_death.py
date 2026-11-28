@@ -139,3 +139,13 @@ def test_day_end_brings_the_dead_home(duel):
     while state.day == 1:
         play_tick(state, {})
     assert not b.is_dead and b.node == state.banks[b.bank].vault.node
+
+
+def test_an_ultima_killed_this_tick_does_not_move(duel):
+    state, a, b = duel
+    sure_shots(state, a)
+    b.hp = 20
+    spot = (b.node, b.edge, b.progress_m)
+    play_tick(state, {a.id: Shoot(b.id), b.id: Move((b.edge[1],))})   # b tried to drive away
+    assert b.is_dead
+    assert (b.node, b.edge, b.progress_m) == spot

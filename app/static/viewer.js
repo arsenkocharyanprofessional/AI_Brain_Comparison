@@ -13,6 +13,9 @@ const timeSlider = document.getElementById("time");
 const clock = document.getElementById("clock");
 
 const TICKS_PER_DAY = 600;  // engine/rules.py
+const MAX_HP = 100;         // engine/rules.py
+const FLEE_HP = 40;         // brains/fighting.py: the HP bar turns red here
+const SHOT_SHOWN_TICKS = 3; // a shot line stays on the map this many ticks
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 // A canvas draws thousands of road lines much faster than one SVG element each.
@@ -27,6 +30,7 @@ L.control.scale({ imperial: false }).addTo(map);
 
 const roadsLayer = L.layerGroup().addTo(map);
 const layoutLayer = L.layerGroup().addTo(map);
+const shotsLayer = L.layerGroup().addTo(map);
 const roadsBySize = {};  // map size -> road lines, so each map is fetched once
 const ultimaMarkers = [];  // same order as replay.meta.ultimas
 
@@ -36,6 +40,8 @@ let replay = null;
 let time = 0;
 let playing = false;
 let lastAnimationTimestamp = null;
+let shotsByFrame = new Map();  // frame -> shot events first shown in it
+let drawnFrame = null;         // the frame the bars and shots show now
 
 async function fetchJson(url) {
   const response = await fetch(url);
@@ -125,11 +131,18 @@ function lastFrame() {
   return replay.frames.length - 1;
 }
 
+// One Ultima in a frame: [lat, lon, hp, ammo, cargo, ammo capacity, cargo capacity]
+const HP = 2, AMMO = 3, CARGO = 4, MAX_AMMO = 5, CARGO_CAPACITY = 6;
+
 function ultimaLabel(index) {  // shown when the mouse is over an Ultima
   const ultima = replay.frames[Math.floor(time)].ultimas[index];
   const id = replay.meta.ultimas[index];
-  return "Ultima " + ultimaNumber(id) + " of " + bankLabel(replay.meta, bankOfUltima(id)) +
-         ", cargo " + Math.round(ultima[4]);
+  const name = "Ultima " + ultimaNumber(id) + " of " + bankLabel(replay.meta, bankOfUltima(id));
+  if (ultima[HP] === 0) {
+    return name + ": dead, back at its vault soon";
+  }
+  return name + ": HP " + ultima[HP] + ", ammo " + ultima[AMMO] + " of " + ultima[MAX_AMMO] +
+         ", cargo " + Math.round(ultima[CARGO]) + " of " + ultima[CARGO_CAPACITY];
 }
 
 // Ultima ids look like "B2-U3": bank 2, Ultima 3, both counted from 0.
@@ -148,8 +161,11 @@ function drawUltimas() {
   replay.meta.ultimas.forEach((id, index) => {
     const icon = L.divIcon({
       className: "ultima-icon",
-      html: '<div style="background:' + BANK_COLORS[bankOfUltima(id)] + '">' + ultimaNumber(id) + "</div>",
-      iconSize: [18, 18],
+      html: '<div class="dot" style="background:' + BANK_COLORS[bankOfUltima(id)] + '">' + ultimaNumber(id) + "</div>" +
+            '<div class="bars"><span class="bar hp"><i></i></span><span class="bar ammo"><i></i></span>' +
+            '<span class="bar cargo"><i></i></span></div>',
+      iconSize: [24, 36],
+      iconAnchor: [12, 9],  // the centre of the dot sits on the Ultima's spot
     });
     // Markers are moved as page elements, so the canvas with the roads is
     // not redrawn on every animation step.
@@ -157,6 +173,73 @@ function drawUltimas() {
     marker.bindTooltip(() => ultimaLabel(index));
     ultimaMarkers.push(marker.addTo(map));
   });
+}
+
+// Bars, deaths and shots: redrawn only when the shown frame changes.
+
+function setBar(element, share) {
+  element.style.width = Math.round(100 * Math.min(Math.max(share, 0), 1)) + "%";
+}
+
+function showBars(frameIndex) {
+  const ultimas = replay.frames[frameIndex].ultimas;
+  ultimaMarkers.forEach((marker, index) => {
+    const element = marker.getElement();
+    if (!element) {
+      return;
+    }
+    const ultima = ultimas[index];
+    element.classList.toggle("dead", ultima[HP] === 0);
+    setBar(element.querySelector(".hp i"), ultima[HP] / MAX_HP);
+    element.querySelector(".hp").classList.toggle("low", ultima[HP] <= FLEE_HP);
+    setBar(element.querySelector(".ammo i"), ultima[AMMO] / ultima[MAX_AMMO]);
+    setBar(element.querySelector(".cargo i"), ultima[CARGO] / ultima[CARGO_CAPACITY]);
+  });
+}
+
+function indexShots() {
+  shotsByFrame = new Map();
+  for (const event of replay.events) {
+    if (event.type === "shot") {
+      const frame = eventFrame(event);  // panels.js
+      if (!shotsByFrame.has(frame)) {
+        shotsByFrame.set(frame, []);
+      }
+      shotsByFrame.get(frame).push(event);
+    }
+  }
+}
+
+function drawShot(event, frameIndex) {
+  // Shots are fired from where both stood at the start of the tick.
+  const start = replay.frames[frameIndex - 1].ultimas;
+  const ids = replay.meta.ultimas;
+  const from = start[ids.indexOf(event.shooter)].slice(0, 2);
+  const to = start[ids.indexOf(event.target)].slice(0, 2);
+  L.polyline([from, to], {
+    color: BANK_COLORS[bankOfUltima(event.shooter)],
+    weight: event.hit ? 4 : 2,
+    dashArray: event.hit ? null : "4 4",   // a miss is dashed
+    interactive: false,
+  }).addTo(shotsLayer);
+}
+
+function showShots(frameIndex) {
+  shotsLayer.clearLayers();
+  for (let frame = Math.max(1, frameIndex - SHOT_SHOWN_TICKS + 1); frame <= frameIndex; frame++) {
+    for (const event of shotsByFrame.get(frame) || []) {
+      drawShot(event, frame);
+    }
+  }
+}
+
+function showFightLayer(frameIndex) {
+  if (frameIndex === drawnFrame) {
+    return;  // the animation calls this many times per tick
+  }
+  drawnFrame = frameIndex;
+  showBars(frameIndex);
+  showShots(frameIndex);
 }
 
 function isDayEndJump(frameIndex) {
@@ -189,6 +272,7 @@ function showTime(newTime) {
   });
   timeSlider.value = before;
   clock.textContent = clockText(before);
+  showFightLayer(before);
   showPanels(before);
 }
 
@@ -242,6 +326,8 @@ async function loadReplay(name) {
     drawRoads(await roadLines(meta.size_m));
     drawLayout(meta);
     drawUltimas();
+    indexShots();
+    drawnFrame = null;
     setUpPanels();
     timeSlider.max = lastFrame();
     showTime(0);

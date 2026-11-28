@@ -97,3 +97,15 @@ def test_events_line_up_with_frames(game):
         if event["type"] == "day_end":
             frame = (event["day"] - 1) * rules.TICKS_PER_DAY + event["tick"] + 1
             assert replay["frames"][frame]["vault_cash"] == [round(cash, 1) for cash in event["vault_cash"]]
+
+
+def test_frames_carry_bars_and_deaths():
+    """Each Ultima in a frame: lat, lon, HP, ammo, cargo, ammo capacity, cargo capacity."""
+    state = create_state_from_file(1)
+    ultima = state.banks[0].ultimas[0]
+    ultima.upgrades = {"ammo": 1, "cargo": 1}
+    ultima.hp, ultima.respawn_left = 0, 10       # dead
+    recorder = Recorder()
+    recorder.record(state)
+    first = recorder.frames[0]["ultimas"][0]
+    assert first[2:] == [0, rules.MAX_AMMO, 0.0, 16, 750]

@@ -75,6 +75,12 @@ def shooting_phase(state: GameState, actions: dict) -> None:
     shoot_all(state, shots, ultima_positions(state))
 
 
+def orders_of_the_living(state: GameState, actions: dict) -> dict:
+    """Orders were given before the shots; an Ultima killed this tick carries out none of them."""
+    dead = {ultima.id for ultima in all_ultimas(state) if ultima.is_dead}
+    return {ultima_id: action for ultima_id, action in actions.items() if ultima_id not in dead}
+
+
 def movement_phase(state: GameState, actions: dict) -> None:
     for ultima in all_ultimas(state):
         action = actions.get(ultima.id)
@@ -108,6 +114,7 @@ def play_tick(state: GameState, actions: dict | None = None) -> None:
     actions = actions or {}
     fill_atms(state)
     shooting_phase(state, actions)
+    actions = orders_of_the_living(state, actions)   # killed by a shot: it does nothing else
     # Handovers come with the Convoy (stage 6).
     movement_phase(state, actions)
     collection_phase(state, actions)

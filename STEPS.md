@@ -46,7 +46,7 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 * [x] 5.4 Repair and ammo refill at the vault. Done when: parked Ultima gains 4 HP per tick and pays for ammo.
 * [x] 5.5 Default fight rule in the shared base (shoot back, flee at low HP). Done when: Planners survive attacks more often than standing still.
 * [x] 5.6 Shops: upgrades, buy rule, reserve. Done when: brains buy early and stop near Friday.
-* [ ] 5.7 Viewer: HP, ammo, cargo bars, shots and deaths shown. Done when: a fight is clearly visible in the replay.
+* [x] 5.7 Viewer: HP, ammo, cargo bars, shots and deaths shown. Done when: a fight is clearly visible in the replay.
 * [ ] GATE B: fights happen often enough to matter (count them per game).
 
 ## Stage 6: Smart brains (one at a time, each ends with a test game vs 4 Planners)

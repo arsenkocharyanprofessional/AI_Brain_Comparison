@@ -4,8 +4,10 @@ A replay holds:
   meta    the layout: map size, safe zone radius, vault, ATM and shop
           positions, Ultima ids, and the brain playing each bank
   frames  one snapshot after every tick (frame 0 is the start of the game):
-          every vault's cash, and for every Ultima its position, HP, ammo
-          and cargo
+          every vault's cash, and for every Ultima its position, HP, ammo,
+          cargo, ammo capacity and cargo capacity (these two grow with shop
+          upgrades). HP 0 means dead: it stays at the spot where it died
+          until it respawns.
   events  the full event log
 
 Positions are stored as latitude and longitude (6 decimals, about 0.1 m) so
@@ -52,7 +54,8 @@ def frame(state: GameState) -> dict:
     for bank in state.banks:
         for ultima in bank.ultimas:
             ultimas.append(lat_lon(*ultima_xy(state.graph, ultima))
-                           + [ultima.hp, ultima.ammo, round(ultima.cargo, 1)])
+                           + [ultima.hp, ultima.ammo, round(ultima.cargo, 1),
+                              ultima.max_ammo, ultima.cargo_capacity])
     return {
         "vault_cash": [round(bank.vault.cash, 1) for bank in state.banks],
         "ultimas": ultimas,

@@ -14,7 +14,7 @@ let shownFrame = null;
 // Vault cash
 
 function cashChangePoints(frames, bank) {
-  // Vault cash only changes at deliveries, so keeping the points around each
+  // Vault cash only changes now and then (deliveries, purchases), so keeping the points around each
   // change draws exactly the same line with far fewer points.
   const points = [{ x: 0, y: frames[0].vault_cash[bank] }];
   for (let frame = 1; frame < frames.length; frame++) {
@@ -86,6 +86,23 @@ function ultimaName(id) {
   return "Bank " + (bankOfUltima(id) + 1) + " Ultima " + ultimaNumber(id);
 }
 
+function shotText(event) {
+  const result = event.hit ? "hit, " + event.damage + " damage" : "missed";
+  return ultimaName(event.shooter) + " shot at " + ultimaName(event.target) +
+         " from " + Math.round(event.meters) + " m: " + result;
+}
+
+function deathText(event) {
+  let text = ultimaName(event.victim) + " was killed by " + ultimaName(event.killer);
+  if (event.loot > 0) {
+    text += ", who took " + Math.round(event.loot);
+  }
+  if (event.lost > 0) {
+    text += "; " + Math.round(event.lost) + " lost";
+  }
+  return text;
+}
+
 function eventText(event) {
   const amount = Math.round(event.amount);
   switch (event.type) {
@@ -93,12 +110,18 @@ function eventText(event) {
     case "deliver": return ultimaName(event.ultima) + " delivered " + amount + " to its vault";
     case "day_end_loss": return ultimaName(event.ultima) + " lost " + amount + " still carried at day end";
     case "day_end": return "End of " + DAY_NAMES[event.day - 1];
+    case "shot": return shotText(event);
+    case "death": return deathText(event);
+    case "respawn": return ultimaName(event.ultima) + " is back at its vault";
+    case "ammo_bought": return ultimaName(event.ultima) + " refilled " + event.shots + " shots for " + event.cost;
+    case "buy": return ultimaName(event.ultima) + " bought " + event.upgrade + " tier " + event.tier + " for " + event.price;
     default: return event.type;  // a new event type the viewer does not describe yet
   }
 }
 
 function eventColor(event) {
-  return "ultima" in event ? BANK_COLORS[bankOfUltima(event.ultima)] : "#888";
+  const ultima = event.ultima || event.shooter || event.victim;
+  return ultima ? BANK_COLORS[bankOfUltima(ultima)] : "#888";
 }
 
 function countEventsUpTo(frame) {
