@@ -37,6 +37,7 @@ def restart(state, a, b, seed):
     state.shot_dice.clear()
     for ultima in (a, b):
         ultima.hp, ultima.ammo, ultima.reload_left, ultima.shot_by = rules.MAX_HP, rules.MAX_AMMO, 0, ()
+        ultima.respawn_left, ultima.cargo = 0, 0.0
 
 
 def test_hit_chance_and_damage_numbers():

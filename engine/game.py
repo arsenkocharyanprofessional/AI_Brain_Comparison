@@ -12,6 +12,7 @@ After the last tick of a day comes the day end. After Friday the game is over.
 from engine import rules
 from engine.actions import Collect, Move, Shoot
 from engine.cash import collect, drop_off
+from engine.death import respawn, respawn_tick
 from engine.events import log_event
 from engine.movement import move
 from engine.shooting import reload_tick, shoot_all
@@ -55,14 +56,7 @@ def end_day(state: GameState) -> None:
     log_event(state, "day_end", vault_cash=[bank.vault.cash for bank in state.banks])
     for bank in state.banks:
         for ultima in bank.ultimas:
-            ultima.node = bank.vault.node
-            ultima.edge = None
-            ultima.progress_m = 0.0
-            ultima.hp = rules.MAX_HP
-            ultima.ammo = rules.MAX_AMMO
-            ultima.cargo = 0.0
-            ultima.reload_left = 0
-            ultima.shot_by = ()
+            respawn(ultima, bank.vault.node)   # the dead come home too
     state.day += 1
     state.tick = 0
 
@@ -111,6 +105,7 @@ def play_tick(state: GameState, actions: dict | None = None) -> None:
     drop_off_phase(state)
     update_knowledge(state)   # everyone looks around from their new spot
     reload_tick(state)
+    respawn_tick(state)
     advance_clock(state)
 
 

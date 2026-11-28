@@ -10,7 +10,7 @@
 
 All shots of a tick are fired from the same moment, the start of the tick,
 so two Ultimas can hit each other in the same tick. Damage is applied after
-every shot is rolled.
+every shot is rolled; then deaths and loot are settled (engine/death.py).
 
 Every Ultima rolls its own dice (a random stream per Ultima id, seeded from
 the layout), so one Ultima's shots never change another's luck, and the
@@ -20,6 +20,7 @@ same game always plays out the same way.
 import random
 
 from engine import rules
+from engine.death import resolve_deaths
 from engine.events import log_event
 from engine.geometry import distance
 from engine.line_of_fire import targets_in_line_of_fire
@@ -66,7 +67,7 @@ def shoot_all(state: GameState, shots: dict, positions: dict) -> None:
         return
     targets = targets_in_line_of_fire(state, positions)
 
-    damage_taken = {}
+    damage_by_target = {}           # target id -> {shooter id: damage this tick}
     for shooter_id, target_id in shots.items():
         shooter, target = ultimas[shooter_id], ultimas[target_id]
         check_shot(shooter, target_id, targets)
@@ -76,13 +77,14 @@ def shoot_all(state: GameState, shots: dict, positions: dict) -> None:
         meters = distance(positions[shooter_id], positions[target_id])
         hit = dice(state, shooter).random() < hit_chance(meters)
         dealt = damage(rules.FIREPOWER, rules.ARMOR) if hit else 0
-        damage_taken[target_id] = damage_taken.get(target_id, 0) + dealt
+        damage_by_target.setdefault(target_id, {})[shooter_id] = dealt
         log_event(state, "shot", shooter=shooter_id, target=target_id,
                   meters=round(meters, 1), hit=hit, damage=dealt)
 
-    for target_id, total in damage_taken.items():
+    for target_id, dealt_by in damage_by_target.items():
         target = ultimas[target_id]
-        target.hp = max(0, target.hp - total)   # death and loot come in step 5.3
+        target.hp = max(0, target.hp - sum(dealt_by.values()))
+    resolve_deaths(state, ultimas, damage_by_target)
 
 
 def reload_tick(state: GameState) -> None:

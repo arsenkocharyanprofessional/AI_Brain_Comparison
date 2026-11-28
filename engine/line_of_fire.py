@@ -105,8 +105,8 @@ def targets_in_line_of_fire(state, positions) -> dict[str, tuple[str, ...]]:
     positions: every Ultima's spot in meters (engine/view.py, ultima_positions).
     """
     zone_centers = safe_zone_centers(state)
-    ultimas = [ultima for bank in state.banks for ultima in bank.ultimas]
-    targets = {ultima.id: [] for ultima in ultimas}
+    ultimas = [ultima for bank in state.banks for ultima in bank.ultimas if not ultima.is_dead]
+    targets = {ultima.id: [] for bank in state.banks for ultima in bank.ultimas}
     for i, a in enumerate(ultimas):
         for b in ultimas[i + 1:]:
             if a.bank == b.bank:

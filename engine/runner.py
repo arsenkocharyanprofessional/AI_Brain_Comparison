@@ -19,12 +19,14 @@ ALLOWED_ACTIONS = (Move, Collect, Shoot)
 
 
 def check_orders(bank: Bank, orders: dict) -> None:
-    own_ids = {ultima.id for ultima in bank.ultimas}
+    ultimas_by_id = {ultima.id: ultima for ultima in bank.ultimas}
     for ultima_id, action in orders.items():
-        if ultima_id not in own_ids:
+        if ultima_id not in ultimas_by_id:
             raise ValueError(f"Bank {bank.number} gave an order to {ultima_id}, which is not its Ultima")
         if action is None:
             continue  # wait
+        if ultimas_by_id[ultima_id].is_dead:
+            raise ValueError(f"{ultima_id} is dead and cannot act")
         if not isinstance(action, ALLOWED_ACTIONS):
             raise ValueError(f"{ultima_id} got an unknown action: {action!r}")
         if isinstance(action, Move):

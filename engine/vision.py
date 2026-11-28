@@ -130,6 +130,8 @@ def update_knowledge(state) -> None:
     """Every Ultima looks around; its bank learns what it sees."""
     for bank in state.banks:
         for ultima in bank.ultimas:
+            if ultima.is_dead:
+                continue  # off the map until it respawns
             here = ultima_xy(state.graph, ultima)
             learn(state, bank.knowledge, state.node_grid.nodes_within(here, state.vision_m))
 

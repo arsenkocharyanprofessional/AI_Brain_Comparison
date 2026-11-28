@@ -12,7 +12,9 @@ Information and Fog):
 * for each own Ultima, the enemies it can shoot right now (line of fire,
   engine/line_of_fire.py). A real robot sees down its street, so the engine
   works this out once for everybody instead of in every brain,
-* for each own Ultima, who shot at it last tick (it hears the shots).
+* for each own Ultima, who shot at it last tick (it hears the shots),
+* which own Ultimas are dead, and when they come back. Dead Ultimas see
+  nothing and are not seen.
 
 Hidden from every brain: ATM fill rates, rival ATM cash, rival vault cash
 and the exact cargo of enemies.
@@ -44,6 +46,7 @@ class OwnUltima:
     reload_left: int          # ticks before it may shoot again (0 = ready)
     targets: tuple[str, ...]  # ids of enemies in line of fire right now
     shot_by: tuple[str, ...]  # ids of enemies that shot at it last tick, hit or miss
+    respawn_left: int         # dead while above 0: ticks until it is back at the vault
 
 
 @dataclass(frozen=True)
@@ -93,17 +96,20 @@ def ultima_positions(state: GameState) -> dict:
 def own_ultima(ultima: Ultima, positions: dict, targets: dict) -> OwnUltima:
     return OwnUltima(ultima.id, ultima.node, ultima.edge, ultima.progress_m,
                      positions[ultima.id], ultima.hp, ultima.ammo, ultima.cargo,
-                     ultima.reload_left, targets[ultima.id], ultima.shot_by)
+                     ultima.reload_left, targets[ultima.id], ultima.shot_by,
+                     ultima.respawn_left)
 
 
 def enemies_in_vision(state: GameState, bank: Bank, positions: dict) -> tuple[EnemySighting, ...]:
     """Every enemy Ultima within vision range of at least one own Ultima."""
-    own_spots = [positions[ultima.id] for ultima in bank.ultimas]
+    own_spots = [positions[ultima.id] for ultima in bank.ultimas if not ultima.is_dead]
     sightings = []
     for other in state.banks:
         if other is bank:
             continue
         for enemy in other.ultimas:
+            if enemy.is_dead:
+                continue
             enemy_xy = positions[enemy.id]
             if any(distance(spot, enemy_xy) <= state.vision_m for spot in own_spots):
                 sightings.append(EnemySighting(
@@ -116,7 +122,7 @@ def atm_cash_where_standing(state: GameState, bank: Bank) -> dict:
     cash = {}
     for ultima in bank.ultimas:
         atm = state.atms_by_node.get(ultima.node)
-        if atm is not None and atm.bank == bank.number and standing_at(ultima, atm.node):
+        if atm is not None and atm.bank == bank.number and standing_at(ultima, atm.node) and not ultima.is_dead:
             cash[atm.node] = atm.cash
     return cash
 

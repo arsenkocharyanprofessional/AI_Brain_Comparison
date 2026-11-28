@@ -48,6 +48,11 @@ class Ultima:
     cargo: float = 0.0
     reload_left: int = 0      # ticks before it may shoot again (0 = ready)
     shot_by: tuple = ()       # ids of enemies that shot at it last tick, hit or miss
+    respawn_left: int = 0     # dead while above 0: ticks until it comes back at its vault
+
+    @property
+    def is_dead(self) -> bool:
+        return self.respawn_left > 0
 
 
 @dataclass
