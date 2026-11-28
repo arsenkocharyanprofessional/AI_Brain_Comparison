@@ -30,7 +30,7 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 * [x] 3.4 ATM assignment as CSP (MRV, forward checking). Done when: every known ATM is assigned and loads are balanced.
 * [x] 3.5 Visit order: Nearest Neighbor plus 2 opt. Done when: 2 opt never makes a tour longer.
 * [x] 3.6 Fill rate learning. Done when: estimates approach true rates over the week (logged).
-* [ ] 3.7 Planner and Greedy brains. Done when: 5 Planners play a full week.
+* [x] 3.7 Planner and Greedy brains. Done when: 5 Planners play a full week.
 * [ ] GATE A: full game runs, runtime per game measured, exploration by day 3 checked, Planner beats Greedy.
 
 ## Stage 4: First viewer
