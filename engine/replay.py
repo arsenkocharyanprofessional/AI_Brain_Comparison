@@ -1,7 +1,8 @@
 """Replay files: everything the viewer needs to play a game back.
 
 A replay holds:
-  meta    the layout: map size, vault, ATM and shop positions, Ultima ids
+  meta    the layout: map size, safe zone radius, vault, ATM and shop
+          positions, Ultima ids, and the brain playing each bank
   frames  one snapshot after every tick (frame 0 is the start of the game):
           every vault's cash, and for every Ultima its position, HP, ammo
           and cargo
@@ -17,6 +18,7 @@ import json
 from pathlib import Path
 
 from engine.geometry import node_xy, to_lonlat
+from engine.layout import SAFE_ZONE_RADIUS_M
 from engine.state import GameState
 from engine.vision import ultima_xy
 
@@ -30,10 +32,12 @@ def node_lat_lon(state: GameState, node: int) -> list[float]:
     return lat_lon(*node_xy(state.graph, node))
 
 
-def game_meta(state: GameState) -> dict:
+def game_meta(state: GameState, brain_names: list[str]) -> dict:
     return {
+        "brains": brain_names,
         "layout_seed": state.layout.seed,
         "size_m": state.layout.size_m,
+        "safe_zone_m": SAFE_ZONE_RADIUS_M,
         "vaults": [node_lat_lon(state, bank.vault.node) for bank in state.banks],
         "atms": [{"bank": atm.bank, "pos": node_lat_lon(state, atm.node)}
                  for bank in state.banks for atm in bank.atms],
@@ -56,15 +60,20 @@ def frame(state: GameState) -> dict:
 
 
 class Recorder:
-    """Collects a frame after every tick; save() writes the replay file."""
+    """Collects a frame after every tick; save() writes the replay file.
 
-    def __init__(self):
+    brain_names[n] is the brain playing bank n, so the viewer can label banks.
+    """
+
+    def __init__(self, brain_names: list[str] | None = None):
+        self.brain_names = brain_names
         self.frames: list[dict] = []
         self.meta: dict | None = None
 
     def record(self, state: GameState) -> None:
         if self.meta is None:
-            self.meta = game_meta(state)
+            names = self.brain_names or ["Script"] * len(state.banks)
+            self.meta = game_meta(state, names)
         self.frames.append(frame(state))
 
     def save(self, state: GameState, path: Path) -> None:

@@ -34,10 +34,10 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 * [x] GATE A: full game runs, runtime per game measured, exploration by day 3 checked, Planner beats Greedy.
 
 ## Stage 4: First viewer
-* [ ] 4.1 Small Python backend that serves replay files. Done when: browser fetches a replay as JSON.
-* [ ] 4.2 Leaflet map with roads, vaults, ATMs, shops. Done when: layout shows on the real map.
-* [ ] 4.3 Animated Ultimas with play, pause, speed, scrub. Done when: a full replay plays smoothly.
-* [ ] 4.4 Live cash chart and event list. Done when: chart matches final scores.
+* [x] 4.1 Small Python backend that serves replay files. Done when: browser fetches a replay as JSON.
+* [x] 4.2 Leaflet map with roads, vaults, ATMs, shops. Done when: layout shows on the real map.
+* [x] 4.3 Animated Ultimas with play, pause, speed, scrub. Done when: a full replay plays smoothly.
+* [x] 4.4 Live cash chart and event list. Done when: chart matches final scores.
 
 ## Stage 5: Combat, repair, shops
 * [ ] 5.1 Line of fire along streets (road path at most 50 m, straightness ratio at least 0.95, any number of edges), safe zones. Done when: unit tests cover same edge, straight crossing, curved edge and corner cases.
@@ -68,6 +68,7 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 * [ ] 8.4 Charts for the report and dashboard.
 
 ## Stage 9: App polish
+* [ ] 9.0 Viewer look and layout (Arsen's wishes after Stage 4): clearer switch between days, event list that keeps all earlier days (now only the newest 50), bigger cash chart, panels that can be resized (more room for chart and events, less for empty map), colours and symbols.
 * [ ] 9.1 Setup screen (pick layout, size, seed, seats, number of Ultimas per bank, vision range).
 * [ ] 9.2 Results dashboard.
 * [ ] 9.3 Fog view per bank.

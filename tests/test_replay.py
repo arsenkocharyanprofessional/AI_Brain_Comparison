@@ -53,6 +53,14 @@ def test_replay_has_a_frame_per_tick_and_the_layout(game):
     assert all(len(f["ultimas"]) == len(replay["meta"]["ultimas"]) for f in replay["frames"])
 
 
+def test_replay_names_the_brain_of_each_bank(game):
+    _, _, replay = game
+    assert replay["meta"]["brains"] == ["Script"] * rules.NUM_BANKS
+    recorder = Recorder(["Planner", "Greedy", "Planner", "Planner", "Planner"])
+    recorder.record(create_state_from_file(1))
+    assert recorder.meta["brains"] == ["Planner", "Greedy", "Planner", "Planner", "Planner"]
+
+
 def test_final_frame_matches_the_game(game):
     state, _, replay = game
     last = replay["frames"][-1]
@@ -79,3 +87,13 @@ def test_same_game_gives_identical_file(game, tmp_path):
     second_path = tmp_path / "again.json.gz"
     play_recorded_game(second_path)
     assert first_path.read_bytes() == second_path.read_bytes()
+
+
+def test_events_line_up_with_frames(game):
+    """The viewer shows an event logged in tick t of day d from frame
+    (d - 1) * 600 + t + 1 on; day end cash must match that frame exactly."""
+    _, _, replay = game
+    for event in replay["events"]:
+        if event["type"] == "day_end":
+            frame = (event["day"] - 1) * rules.TICKS_PER_DAY + event["tick"] + 1
+            assert replay["frames"][frame]["vault_cash"] == [round(cash, 1) for cash in event["vault_cash"]]

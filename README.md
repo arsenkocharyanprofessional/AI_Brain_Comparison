@@ -26,6 +26,17 @@ pip install -r requirements.txt
 pytest
 ```
 
+## Replay viewer
+
+From the repository folder, with the virtual environment active:
+
+```
+python -m app.make_replay --layout 1
+python -m app.server
+```
+
+Then open http://localhost:8000 in a browser. The first command plays one game (about 15 seconds) and saves its replay in `data/replays/`. Choose other brains per seat with `--brains`, for example `--brains Planner Greedy Planner Planner Planner`. Stop the server with Ctrl+C.
+
 ## Folders
 
 * `engine/` game rules and simulation
