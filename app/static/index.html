@@ -2,43 +2,33 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Vault Wars replay viewer</title>
+  <!-- Leaflet is saved in the project, so the viewer works without internet
+       (only the background map pictures need it). -->
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="viewer.css">
 </head>
 <body>
-  <h1>Vault Wars replay viewer</h1>
-  <!-- Step 4.1 only checks that replays reach the browser. The map comes in step 4.2. -->
-  <label>Replay <select id="replay-picker"></select></label>
-  <p id="summary">Loading the list of replays ...</p>
-
-  <script>
-    const picker = document.getElementById("replay-picker");
-    const summary = document.getElementById("summary");
-
-    async function loadReplay(name) {
-      summary.textContent = "Loading " + name + " ...";
-      const response = await fetch("/api/replays/" + encodeURIComponent(name));
-      const replay = await response.json();
-      const lastFrame = replay.frames[replay.frames.length - 1];
-      summary.textContent =
-        replay.frames.length + " frames, " + replay.events.length + " events. " +
-        "Final vault cash: " +
-        replay.meta.brains.map((brain, bank) => brain + " " + lastFrame.vault_cash[bank]).join(", ");
-    }
-
-    async function start() {
-      const names = await (await fetch("/api/replays")).json();
-      if (names.length === 0) {
-        summary.textContent = "No replays yet. Make one with: python -m app.make_replay --layout 1";
-        return;
-      }
-      for (const name of names) {
-        picker.add(new Option(name, name));
-      }
-      picker.addEventListener("change", () => loadReplay(picker.value));
-      loadReplay(names[0]);
-    }
-
-    start();
-  </script>
+  <header>
+    <h1>Vault Wars</h1>
+    <label>Replay <select id="replay-picker"></select></label>
+    <span id="summary">Loading the list of replays ...</span>
+  </header>
+  <main>
+    <div id="map"></div>
+    <aside>
+      <h2>Banks</h2>
+      <ul id="legend"></ul>
+      <h2>Map</h2>
+      <ul class="symbols">
+        <li><span class="symbol vault"></span> Vault, with its safe zone</li>
+        <li><span class="symbol atm"></span> ATM, coloured by owner</li>
+        <li><span class="symbol shop"></span> Shop, with its safe zone</li>
+      </ul>
+    </aside>
+  </main>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="viewer.js"></script>
 </body>
 </html>

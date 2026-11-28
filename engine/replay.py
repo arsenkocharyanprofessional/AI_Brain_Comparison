@@ -1,8 +1,8 @@
 """Replay files: everything the viewer needs to play a game back.
 
 A replay holds:
-  meta    the layout: map size, vault, ATM and shop positions, Ultima ids,
-          and the name of the brain playing each bank
+  meta    the layout: map size, safe zone radius, vault, ATM and shop
+          positions, Ultima ids, and the brain playing each bank
   frames  one snapshot after every tick (frame 0 is the start of the game):
           every vault's cash, and for every Ultima its position, HP, ammo
           and cargo
@@ -18,6 +18,7 @@ import json
 from pathlib import Path
 
 from engine.geometry import node_xy, to_lonlat
+from engine.layout import SAFE_ZONE_RADIUS_M
 from engine.state import GameState
 from engine.vision import ultima_xy
 
@@ -36,6 +37,7 @@ def game_meta(state: GameState, brain_names: list[str]) -> dict:
         "brains": brain_names,
         "layout_seed": state.layout.seed,
         "size_m": state.layout.size_m,
+        "safe_zone_m": SAFE_ZONE_RADIUS_M,
         "vaults": [node_lat_lon(state, bank.vault.node) for bank in state.banks],
         "atms": [{"bank": atm.bank, "pos": node_lat_lon(state, atm.node)}
                  for bank in state.banks for atm in bank.atms],

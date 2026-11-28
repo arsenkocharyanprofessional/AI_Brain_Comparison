@@ -71,6 +71,7 @@ Every brain = Planner (shared base) + one course method. They differ only in how
 Replay based: simulate in the background, then watch. Python backend, browser frontend with Leaflet map and charts.
 * Viewer backend (app/server.py) uses only the Python standard library, so nothing new to install. It serves the page from app/static and replays from data/replays, only on this computer (localhost).
 * Replays are made with `python -m app.make_replay --layout N --brains ...` (one brain per seat). They are not committed: the same command always makes the byte for byte identical file. Each replay names the brain of every bank. Before the demo we may commit one or two chosen replays.
+* Viewer map: Leaflet 1.9.4 is saved in app/static/vendor (no internet needed for it). OpenStreetMap pictures are the background when online ("No background" option in the map's layer menu); our own road network is always drawn on top from the cached graph. Bank colours by seat: blue, orange, green, red, purple.
 Screens by priority: Replay viewer (map, Ultimas with HP, cargo, ammo bars, events, live cash chart, decision log with reasons, playback controls), Results dashboard, then Fog view per bank, heatmaps, Brain guide, Follow an Ultima, then batches from the app.
 Setup screen options: layout, map size, seed, seats, number of Ultimas per bank, vision range (promised in D2; they are config values anyway).
 Batches from the app, minimal version: pick layouts and number of games, run the existing batch runner, show progress.

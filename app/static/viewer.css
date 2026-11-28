@@ -1,0 +1,112 @@
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  color: #222;
+  background: #fff;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px;
+  border-bottom: 1px solid #ddd;
+}
+
+h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+h2 {
+  margin: 16px 0 8px;
+  font-size: 15px;
+}
+
+main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+#map {
+  flex: 1;
+}
+
+aside {
+  width: 260px;
+  padding: 0 16px;
+  overflow-y: auto;
+  border-left: 1px solid #ddd;
+}
+
+aside ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+aside li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.symbol {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #222;
+}
+
+.symbol.vault {
+  width: 14px;
+  height: 14px;
+  background: #888;
+}
+
+.symbol.atm {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border-color: #fff;
+  background: #888;
+  box-shadow: 0 0 0 1px #222;
+}
+
+.symbol.shop {
+  background: #fff;
+  transform: rotate(45deg);
+}
+
+/* Map symbols drawn by viewer.js */
+
+.vault-icon div {
+  width: 22px;
+  height: 22px;
+  border: 2px solid #222;
+  color: #fff;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.shop-icon div {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #222;
+  background: #fff;
+  transform: rotate(45deg);
+}
