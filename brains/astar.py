@@ -9,6 +9,9 @@ nearest_match: the closest intersection, by driving, that passes a test
 (for example "is on the unexplored edge"). It is the same search without a
 guide (Dijkstra), stopping at the first match.
 
+drive_lengths: driving distances from one spot to several others (Dijkstra,
+stopping once all of them are reached).
+
 Every search counts its nodes: one node is one intersection taken from the
 open list and expanded. These counts feed the thinking cost metric.
 """
@@ -103,3 +106,32 @@ def astar(graph, start: int, goal: int) -> SearchResult:
 def nearest_match(graph, start: int, is_match) -> SearchResult:
     """Route to the closest intersection (by driving) where is_match(node) is True."""
     return search(graph, start, is_match, lambda node: 0.0)
+
+
+def drive_lengths(graph, start: int, targets) -> tuple[dict, int]:
+    """Shortest drive in meters from start to each reachable target, and nodes used.
+
+    Targets that cannot be reached on the known map are left out.
+    """
+    require_on_map(graph, start)
+    still_wanted = set(targets)
+    found = {}
+    best_known = {start: 0.0}
+    done = set()
+    open_list = [(0.0, start)]
+    expanded = 0
+    while open_list and still_wanted:
+        drive, node = heapq.heappop(open_list)
+        if node in done:
+            continue
+        done.add(node)
+        expanded += 1
+        if node in still_wanted:
+            found[node] = drive
+            still_wanted.discard(node)
+        for neighbor in graph.successors(node):
+            new_drive = drive + street_length(graph, node, neighbor)
+            if neighbor not in done and new_drive < best_known.get(neighbor, float("inf")):
+                best_known[neighbor] = new_drive
+                heapq.heappush(open_list, (new_drive, neighbor))
+    return found, expanded

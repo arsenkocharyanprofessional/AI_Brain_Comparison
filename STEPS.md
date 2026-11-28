@@ -27,7 +27,7 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 * [x] 3.1 Brain interface: brain gets its bank's view only, returns one action per Ultima per tick. Done when: a do nothing brain runs a full game.
 * [x] 3.2 A* on the known map with a node counter. Done when: routes match NetworkX shortest paths on the full map.
 * [x] 3.3 Frontier exploration split among teammates. Done when: most of the map is known by day 3 (measure it).
-* [ ] 3.4 ATM assignment as CSP (MRV, forward checking). Done when: every known ATM is assigned and loads are balanced.
+* [x] 3.4 ATM assignment as CSP (MRV, forward checking). Done when: every known ATM is assigned and loads are balanced.
 * [ ] 3.5 Visit order: Nearest Neighbor plus 2 opt. Done when: 2 opt never makes a tour longer.
 * [ ] 3.6 Fill rate learning. Done when: estimates approach true rates over the week (logged).
 * [ ] 3.7 Planner and Greedy brains. Done when: 5 Planners play a full week.
