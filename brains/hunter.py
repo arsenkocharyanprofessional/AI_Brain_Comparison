@@ -68,14 +68,14 @@ FIGHT_GAP_TICKS = 20                      # a fight ends after this long without
 MEMORY_TICKS = 60                         # how long the bank remembers a loaded rival out of sight
 MAX_DRIVE_TICKS = 40                      # the hunter never drives further than this to a fight (about 1.4 km)
 
-# What one more tier is worth per tick to the hunter, measured in part 4
-# (experiments/hunter_check.py: 45 weeks with the upgrade free from Monday
-# against none, with the Gate B fights): firepower tier 1 (3 hits kill instead of 4) +245 a week;
-# ammo tier 1 nothing (the hunter goes home to reload long before 12 shots
-# run out). Tiers 2 and 3 only matter against armored rivals: measure again
-# once brains that buy armor exist.
+# What one more tier is worth per tick to the hunter, measured at balancing
+# (all 5 brains, 45 weeks, the hunter given the tier from Monday and buying
+# nothing, against a hunter that buys nothing; CLAUDE.md Report notes):
+# firepower tier 1 (5 hits kill instead of 7) +560 a week (measuring error
+# 123; +245 at part 4 with the Gate B fights); ammo tier 1 +44 (86), not
+# proven, so nothing. Tiers 2 and 3 not measured (nobody buys armor).
 HUNTER_UPGRADE_VALUES = {
-    "firepower": (245 / 3000, 0.0, 0.0),
+    "firepower": (560 / 3000, 0.0, 0.0),
 }
 
 
