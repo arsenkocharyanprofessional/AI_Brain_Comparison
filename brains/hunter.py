@@ -1,6 +1,7 @@
 """The Hunter: the Planner plus one full time hunter (informed search and expected value).
 
-One Ultima is the hunter; the other three are collectors.
+The last Ultima is the hunter; the other three are collectors (the one
+before the hunter is the Planner's scout until all own ATMs are found).
 
 The hunter
 * Hunts with the whole bank's eyes: every loaded rival any teammate saw in
@@ -14,12 +15,11 @@ The hunter
 * Lost from sight: it keeps driving to the last meeting point for
   LOST_TARGET_TICKS, then gives up (it remembers that one target only, no
   memory of banks).
-* Nothing to hunt: while the bank has not found all its own ATMs it
-  explores the frontier (it is also the Planner's scout; on the 3 km map
-  that can last all week, so hunting comes first). Otherwise it waits on
-  a road about PATROL_DISTANCE_M from a rival vault, on the side facing
-  the map center, where loaded rivals drive home, and moves on to the
-  next rival after PATROL_WAIT_TICKS there.
+* Nothing to hunt: it waits on a road about PATROL_DISTANCE_M from a
+  rival vault, on the side facing the map center, where loaded rivals
+  drive home, and moves on to the next rival after PATROL_WAIT_TICKS
+  there. It never explores (Arsen, after part 4): a collector is the
+  Planner's scout instead, so the hunter stays near the action.
 * Takes loot home once it is heavy, or when the day is ending and it
   carries cash, and goes home to reload when its ammo runs low.
 * Buys firepower for the hunter (its own buying table; extra ammo was
@@ -52,7 +52,6 @@ from brains.shopping import Shopper
 from engine import rules
 from engine.actions import Move
 from engine.geometry import distance, node_xy
-from engine.layout import ATMS_PER_BANK
 from engine.movement import speed_with_cargo
 
 GO_HOME_CARGO = rules.HEAVY_CARGO_FROM    # loot goes home once the hunter is "heavy"
@@ -104,10 +103,11 @@ class Hunter(Planner):
         self.hunter_time = Counter()    # ticks the hunter spent on each job (personality stats)
         self.sightings = {}         # rival id -> Sighting: the bank's memory of loaded rivals
         self.hunt_nodes = 0         # thinking cost: interception searches (the Hunter's own method)
+        self.hunter_ultima = None   # the hunter's id, fixed at day start
 
     @property
     def hunter_id(self):
-        return self.scout_id        # the Planner's scout Ultima becomes the hunter
+        return self.hunter_ultima
 
     # Each tick
 
@@ -123,6 +123,8 @@ class Hunter(Planner):
 
     def start_day(self, view) -> None:
         super().start_day(view)
+        self.hunter_ultima = view.ultimas[-1].id   # fixed, even when it is dead or fighting
+        self.scout_id = view.ultimas[-2].id        # a collector scouts, the hunter only hunts
         self.chased = None          # everyone starts the day at home
         self.patrol_spot = None
         self.sightings.clear()      # rivals went home at day end too
@@ -230,8 +232,6 @@ class Hunter(Planner):
             self.hunter_time["going home"] += 1
             return self.go_home(view, hunter)
         goal = self.hunt_goal(view, hunter)
-        if goal is None and self.scouting():
-            return self.explore(view, hunter)
         if goal is None:
             return self.patrol(view, hunter)
         self.hunter_time["hunting"] += 1
@@ -239,17 +239,6 @@ class Hunter(Planner):
         if standing_at(hunter, goal):
             return None             # at the meeting point: it comes this way
         return self.driver.move_to(view, hunter, goal)
-
-    def scouting(self) -> bool:
-        return len(self.learner.low) < ATMS_PER_BANK
-
-    def explore(self, view, hunter):
-        alone = without(view, {u.id for u in view.ultimas if u.id != hunter.id})
-        order = self.explorer.orders(alone, {hunter.id}).get(hunter.id)
-        if order is None:
-            return self.patrol(view, hunter)   # nothing reachable left to explore
-        self.hunter_time["exploring"] += 1
-        return order
 
     def must_go_home(self, view, hunter) -> bool:
         if hunter.cargo >= GO_HOME_CARGO or hunter.ammo < RELOAD_BELOW_AMMO:

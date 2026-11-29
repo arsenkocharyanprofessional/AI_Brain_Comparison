@@ -17,7 +17,8 @@ from engine.vision import learn
 from tests.test_fighting import view_of
 from tests.test_line_of_fire import on_street, straight_streets
 
-HUNTER = 3      # the last Ultima is the hunter (the Planner's scout)
+HUNTER = 3      # the last Ultima is the hunter
+SCOUT = 2       # the one before it is the Planner's scout, a collector
 
 
 def meeting(gap_m, our_number, their_cargo):
@@ -126,6 +127,9 @@ def test_a_full_week_against_four_planners(layout_number):
     assert hunter.hunt_nodes > 0
     collects_by_hunter = [e for e in state.events if e["type"] == "collect" and e["ultima"] == hunter_id]
     assert collects_by_hunter == []
+    assert hunter.scout_id == state.banks[0].ultimas[SCOUT].id   # a collector scouts
+    assert "exploring" not in hunter.hunter_time                  # the hunter only hunts
+    assert hunter.hunter_time["waiting near a rival vault"] > 0
 
 
 def test_one_fight_is_logged_once():
