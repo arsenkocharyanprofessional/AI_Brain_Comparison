@@ -61,8 +61,23 @@ def test_the_nearest_teammate_comes_to_help():
     state.banks[0].ultimas[1] = Ultima("B0-U1", 0, near, None, 0.0)
     brain = Tactician()
     order = brain.decide(view_of(state, 0))["B0-U1"]
-    assert isinstance(order, Move) and order.path[-1] == theirs.edge[1]
+    assert isinstance(order, Move) and order.path[-1] == ours.edge[1]     # where the attacked one heads
     assert brain.fight.help_ticks == 1
+
+
+def test_the_attacked_ultima_runs_toward_its_helper():
+    # The helper waits just behind us, beyond the end of our street: running there turns us
+    # around, away from the rival, so the two meet.
+    state, ours, theirs, street = scene(30)
+    graph = state.graph
+    rival = next(e for e in view_of(state, 0).enemies if e.id == theirs.id)
+    behind = max((n for n in graph.successors(street[0]) if n != street[1]),
+                 key=lambda n: distance(node_xy(graph, n), rival.xy))
+    state.banks[0].ultimas[1] = Ultima("B0-U1", 0, behind, None, 0.0)
+    view = view_of(state, 0)
+    me, helper = (next(u for u in view.ultimas if u.id == name) for name in (ours.id, "B0-U1"))
+    path, home_m = Tactician().fight.way_away(view, me, rival, helper)
+    assert path == (street[0], behind) and home_m is None
 
 
 def test_driving_away_or_toward_picks_the_right_end_of_the_street():

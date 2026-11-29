@@ -14,13 +14,16 @@ A fight
 * Each tick the search picks a move for every own fighter, and the brain
   turns it into a real order: toward = drive along the streets that bring
   it closest to the rival; hold = stand still; away = drive home when the
-  way home leads away from the rival, otherwise along the streets that
-  take it furthest from the rival. Every
+  way home leads away from the rival (or to a teammate coming to help,
+  see Help), otherwise along the streets that take it furthest from the
+  rival. Every
   fighter shoots its target whenever it can (the rival with the least HP
   in line of fire). Trips are kept, not dropped: once the fight is over
   the Ultima carries on with its work.
 * Help: while only one own Ultima is in range, the nearest healthy
-  teammate within HELP_MAX_TICKS of driving drives to the rival. Once it
+  teammate within HELP_MAX_TICKS of driving drives to the attacked
+  Ultima, and the attacked Ultima's "away" drives toward the helper when
+  that way leads away from the rival, so the two meet. Once the helper
   is within range it is a fighter too, and the search plans both (2
   against 1).
 
@@ -32,6 +35,9 @@ What the view does not show is guessed: rival armor and firepower are the
 defaults, its ammo is 12 minus the shots we saw it fire in this fight, it
 is ready to shoot unless it shot at us last tick, and its last move comes
 from how its distance to us changed.
+
+Buying: the Planner's table plus armor, measured in part 3 (see
+TACTICIAN_UPGRADE_VALUES).
 
 Every decision is written to self.decisions with the cash value of each
 option, for the decision log in the viewer.
@@ -46,8 +52,8 @@ from brains.expectimax import Expectimax, Fighter
 from brains.exploration import heading_to
 from brains.fighting import FLEE_HP, FightRule, can_shoot, shoot_while, without
 from brains.interception import guessed_speed, hunter_ticks_to
-from brains.planner import Planner
-from brains.shopping import INCOME_PER_ULTIMA_TICK
+from brains.planner import UPGRADE_VALUES, Planner
+from brains.shopping import INCOME_PER_ULTIMA_TICK, Shopper
 from engine import rules
 from engine.actions import Move
 from engine.geometry import distance, node_xy
@@ -57,6 +63,14 @@ from engine.movement import speed_with_cargo
 HELP_MAX_TICKS = 20           # a teammate further away than this does not come to help
 MAX_FIGHTERS_A_SIDE = 2
 HOLD_BAND_M = 3               # a rival that moved less than this towards or away from us held
+# What one more tier is worth per tick for one Ultima, measured in part 3
+# (experiments/tactician_check.py, 45 weeks against the Hunter, every Ultima
+# given the tier from Monday): armor tier 1 +236 a week for the bank, so
+# about 59 per Ultima (it keeps the Hunter's firepower tier 1 at 4 hits to
+# kill); firepower tier 1 +43 (measuring error 112), so nothing. At price
+# 100 the buy rule never buys armor against one Hunter; measure again with
+# all 5 brains, where two brains attack.
+TACTICIAN_UPGRADE_VALUES = {**UPGRADE_VALUES, "armor": (236 / 4 / 3000, 0.0, 0.0)}
 STREET_STEPS = 3              # intersections planned ahead when driving toward or away along the streets
 
 
@@ -73,6 +87,10 @@ class Fight:
 
 class Tactician(Planner):
     name = "Tactician"
+
+    def __init__(self):
+        super().__init__()
+        self.shopper = Shopper(self.driver, TACTICIAN_UPGRADE_VALUES)
 
     def make_fight_rule(self) -> FightRule:
         return TacticsRule(self.driver)
@@ -102,8 +120,10 @@ class TacticsRule(FightRule):
         self.update_fights(view)
         orders = {}
         for fight in list(self.fights.values()):
-            orders.update(self.fight_orders(view, fight, taken=set(orders)))
-            orders.update(self.helper_orders(view, fight, taken=set(orders)))
+            helper = self.pick_helper(view, fight, taken=set(orders))
+            orders.update(self.fight_orders(view, fight, set(orders), helper))
+            if helper is not None:
+                orders.update(self.helper_order(view, fight, helper))
         default = super().orders(without(view, set(orders)))
         orders.update(default)
         return orders
@@ -135,7 +155,7 @@ class TacticsRule(FightRule):
 
     # The search's picture of a fight
 
-    def fight_orders(self, view, fight, taken: set) -> dict:
+    def fight_orders(self, view, fight, taken: set, helper) -> dict:
         ours = [u for u in fight.fighters if u.id not in taken]
         if not ours:
             return {}
@@ -143,7 +163,8 @@ class TacticsRule(FightRule):
         anchor = ours[0]
         main_rival = next(r for r in rivals if r.id == fight.rival)
         line = line_through(anchor.xy, main_rival.xy)
-        fighters = ([self.own_fighter(view, u, main_rival, line) for u in ours]
+        ways_away = {u.id: self.way_away(view, u, main_rival, helper) for u in ours}
+        fighters = ([self.own_fighter(u, line, ways_away[u.id]) for u in ours]
                     + [self.rival_fighter(view, r, anchor, line) for r in rivals])
         plan = self.search.plan(fighters)
         self.search_nodes += plan.nodes
@@ -151,7 +172,8 @@ class TacticsRule(FightRule):
         orders = {}
         for ultima in ours:
             move = plan.moves.get(ultima.id, "hold")
-            orders[ultima.id] = self.order_for(view, ultima, move, main_rival, rivals)
+            away_path, _ = ways_away[ultima.id]
+            orders[ultima.id] = self.order_for(view, ultima, move, main_rival, rivals, away_path)
         self.log(view, fight, ours, plan)
         return orders
 
@@ -166,13 +188,14 @@ class TacticsRule(FightRule):
         rivals.sort(key=lambda enemy: enemy.id != fight.rival)
         return rivals[:MAX_FIGHTERS_A_SIDE]
 
-    def own_fighter(self, view, ultima, rival, line) -> Fighter:
+    def own_fighter(self, ultima, line, way_away) -> Fighter:
+        _, home_m = way_away
         return Fighter(
             ultima.id, True, line(ultima.xy), ultima.hp, ultima.ammo, ultima.reload_left,
             speed_with_cargo(ultima.cargo, ultima.cargo_capacity, ultima.top_speed),
             ultima.firepower, ultima.armor,
             at_stake=ultima.cargo + rules.RESPAWN_TICKS * INCOME_PER_ULTIMA_TICK,
-            start_hp=ultima.hp, home_m=self.meters_to_safety(view, ultima, rival))
+            start_hp=ultima.hp, home_m=home_m)
 
     def rival_fighter(self, view, rival, anchor, line) -> Fighter:
         fight = self.fights[rival.id]
@@ -195,29 +218,50 @@ class TacticsRule(FightRule):
                 fight.last_move = "hold"
         fight.last_gap_m = gap
 
-    def meters_to_safety(self, view, ultima, rival) -> float | None:
-        """Driving meters until the own safe zone, if the way home leads away from the rival."""
-        result = astar(view.known_map, heading_to(ultima), view.vault_node)
-        self.driver.search_nodes += result.nodes_expanded
-        route = result.route
-        if route is None:
-            return None
-        first_stop = node_xy(view.known_map, heading_to(ultima))
-        next_stop = node_xy(view.known_map, route.path[1]) if len(route.path) > 1 else first_stop
-        gap_now = distance(ultima.xy, rival.xy)
-        if distance(first_stop, rival.xy) < gap_now or distance(next_stop, rival.xy) < gap_now:
-            return None                         # home is past the rival
+    def way_away(self, view, ultima, rival, helper) -> tuple:
+        """Where "away" drives: (path, or None for the streets; meters to the safe zone, or None).
+
+        To the teammate coming to help, if that way leads away from the
+        rival; otherwise home, if that way does; otherwise along the
+        streets away from the rival.
+        """
+        if helper is not None and helper.id != ultima.id:
+            to_helper = self.path_away(view, ultima, heading_to(helper), rival)
+            if to_helper is not None:
+                return to_helper[0], None
+        to_vault = self.path_away(view, ultima, view.vault_node, rival)
+        if to_vault is None:
+            return None, None
+        path, meters = to_vault
         # shortcut: the last 100 m of road stand in for the 100 m circle around the vault
-        meters = meters_to_heading(view, ultima) + route.length_m
-        return max(0.0, meters - SAFE_ZONE_RADIUS_M)
+        return path, max(0.0, meters - SAFE_ZONE_RADIUS_M)
+
+    def path_away(self, view, ultima, goal, rival):
+        """(path, meters) of the shortest way to goal whose first two intersections are no closer
+        to the rival than we are, or None. Mid street it may start by turning around."""
+        gap_now = distance(ultima.xy, rival.xy)
+        best = None
+        for start, meters_to_start in street_ends(view, ultima):
+            result = astar(view.known_map, start, goal)
+            self.driver.search_nodes += result.nodes_expanded
+            route = result.route
+            if route is None:
+                continue
+            first_two = route.path[:2]
+            if any(distance(node_xy(view.known_map, node), rival.xy) < gap_now for node in first_two):
+                continue                        # that way passes the rival
+            meters = meters_to_start + route.length_m
+            if best is None or meters < best[1]:
+                best = (route.path, meters)
+        return best
 
     # From the search's answer to a real order
 
-    def order_for(self, view, ultima, move, main_rival, rivals):
+    def order_for(self, view, ultima, move, main_rival, rivals, away_path):
         if move == "toward":
             order = street_order(view, ultima, main_rival, away=False)
         elif move == "away":
-            order = self.away_order(view, ultima, main_rival)
+            order = self.away_order(view, ultima, main_rival, away_path)
         else:
             order = None
         target = self.target_in_line_of_fire(ultima, rivals)
@@ -225,10 +269,12 @@ class TacticsRule(FightRule):
             return shoot_while(order, target.id)
         return order
 
-    def away_order(self, view, ultima, rival):
-        if self.meters_to_safety(view, ultima, rival) is not None:
-            return self.driver.move_to(view, ultima, view.vault_node)
-        return street_order(view, ultima, rival, away=True)
+    def away_order(self, view, ultima, rival, away_path):
+        if away_path is None:
+            return street_order(view, ultima, rival, away=True)
+        if len(away_path) == 1 and ultima.edge is None:
+            return None                         # already there (home, or where the helper heads)
+        return Move(away_path)
 
     def target_in_line_of_fire(self, ultima, rivals):
         shootable = [r for r in rivals if r.id in ultima.targets]
@@ -238,39 +284,35 @@ class TacticsRule(FightRule):
 
     # Help from a teammate
 
-    def helper_orders(self, view, fight, taken: set) -> dict:
+    def pick_helper(self, view, fight, taken: set):
+        """The teammate on its way, or the nearest one that can reach the attacked Ultima in time.
+
+        None once two of ours are already in range.
+        """
         if len(fight.fighters) >= MAX_FIGHTERS_A_SIDE:
-            return {}
-        rival = next(enemy for enemy in view.enemies if enemy.id == fight.rival)
+            return None
         busy = taken | {u.id for f in self.fights.values() for u in f.fighters}
-        helper = self.current_helper(view, fight, rival, busy)
-        if helper is None:
-            return {}
-        order = self.driver.move_to(view, helper, heading_to(rival))
+        by_id = {u.id: u for u in view.ultimas}
+        if fight.helper in by_id and fight.helper not in busy and self.can_help(by_id[fight.helper]):
+            return by_id[fight.helper]
+        goal = heading_to(fight.fighters[0])
+        ticks = {}
+        for ultima in view.ultimas:
+            if ultima.id in busy or not self.can_help(ultima):
+                continue
+            to_goal, _ = hunter_ticks_to(view, ultima, [goal])
+            if goal in to_goal and to_goal[goal] <= HELP_MAX_TICKS:
+                ticks[ultima.id] = to_goal[goal]
+        fight.helper = min(ticks, key=ticks.get) if ticks else None
+        return by_id.get(fight.helper)
+
+    def helper_order(self, view, fight, helper) -> dict:
+        """The helper drives to the attacked Ultima, which runs toward it when it can: they meet."""
+        order = self.driver.move_to(view, helper, heading_to(fight.fighters[0]))
         if order is None:
             return {}
         self.help_ticks += 1
         return {helper.id: order}
-
-    def current_helper(self, view, fight, rival, busy: set):
-        """The teammate on its way, or the nearest one that can come in time."""
-        by_id = {u.id: u for u in view.ultimas}
-        if fight.helper in by_id and fight.helper not in busy and self.can_help(by_id[fight.helper]):
-            return by_id[fight.helper]
-        goal = heading_to(rival)
-        if goal not in view.known_map:
-            return None
-        candidates = [u for u in view.ultimas if u.id not in busy and self.can_help(u)]
-        ticks = {}
-        for ultima in candidates:
-            to_goal, _ = hunter_ticks_to(view, ultima, [goal])
-            if goal in to_goal and to_goal[goal] <= HELP_MAX_TICKS:
-                ticks[ultima.id] = to_goal[goal]
-        if not ticks:
-            fight.helper = None
-            return None
-        fight.helper = min(ticks, key=ticks.get)
-        return by_id[fight.helper]
 
     def can_help(self, ultima) -> bool:
         return ultima.hp > FLEE_HP and ultima.ammo > 0 and not self.must_flee(ultima)
@@ -286,6 +328,15 @@ class TacticsRule(FightRule):
             "text": (f"fighting {fight.rival}: {chosen} (expected cash of each option: {options}; "
                      f"{plan.depth} ticks ahead)"),
         })
+
+
+def street_ends(view, ultima) -> list:
+    """Where a route can start, with the meters to get there: the intersection it stands at, or
+    either end of its street (the far one by turning around)."""
+    if ultima.edge is None:
+        return [(ultima.node, 0.0)]
+    start, end, _ = ultima.edge
+    return [(end, meters_to_heading(view, ultima)), (start, ultima.progress_m)]
 
 
 def street_order(view, ultima, rival, away: bool):
