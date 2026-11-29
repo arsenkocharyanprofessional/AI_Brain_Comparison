@@ -17,7 +17,7 @@ def standing_at(ultima: Ultima, node: int) -> bool:
 
 
 def free_space(ultima: Ultima) -> float:
-    return rules.CARGO_CAPACITY - ultima.cargo
+    return ultima.cargo_capacity - ultima.cargo
 
 
 def collect(state: GameState, ultima: Ultima) -> float:

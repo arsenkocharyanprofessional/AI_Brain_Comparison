@@ -46,6 +46,39 @@ class Ultima:
     hp: int = rules.MAX_HP
     ammo: int = rules.MAX_AMMO
     cargo: float = 0.0
+    reload_left: int = 0      # ticks before it may shoot again (0 = ready)
+    shot_by: tuple = ()       # ids of enemies that shot at it last tick, hit or miss
+    respawn_left: int = 0     # dead while above 0: ticks until it comes back at its vault
+    upgrades: dict = field(default_factory=dict)   # upgrade name -> tier bought (1 to 3)
+
+    @property
+    def is_dead(self) -> bool:
+        return self.respawn_left > 0
+
+    # Stats, after any shop upgrades (rules.UPGRADE_LEVELS)
+
+    def stat(self, upgrade: str):
+        return rules.UPGRADE_LEVELS[upgrade][self.upgrades.get(upgrade, 0)]
+
+    @property
+    def top_speed(self) -> float:
+        return self.stat("speed")
+
+    @property
+    def cargo_capacity(self) -> float:
+        return self.stat("cargo")
+
+    @property
+    def armor(self) -> int:
+        return self.stat("armor")
+
+    @property
+    def firepower(self) -> int:
+        return self.stat("firepower")
+
+    @property
+    def max_ammo(self) -> int:
+        return self.stat("ammo")
 
 
 @dataclass
@@ -69,6 +102,8 @@ class GameState:
     vision_m: float = rules.VISION_M
     events: list = field(default_factory=list, compare=False, repr=False)
     node_grid: NodeGrid | None = field(default=None, compare=False, repr=False)
+    shot_seed: int = 0        # dice for shots; the layout seed, so every rotation rolls the same
+    shot_dice: dict = field(default_factory=dict, compare=False, repr=False)  # Ultima id (or "loot ties") -> Random
 
 
 def draw_fill_rates(layout: Layout) -> list[list[float]]:
@@ -111,6 +146,7 @@ def create_state(
     state = GameState(layout, graph, banks, [Shop(node) for node in layout.shops])
     state.atms_by_node = {atm.node: atm for bank in banks for atm in bank.atms}
     state.vision_m = vision_m
+    state.shot_seed = layout.seed
     state.node_grid = NodeGrid(graph, cell_m=vision_m)
     update_knowledge(state)
     return state

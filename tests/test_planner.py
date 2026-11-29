@@ -70,7 +70,9 @@ def test_planner_money_adds_up_and_nothing_is_lost_at_day_end(planner_week):
         assert totals["collect"] > 0
         assert totals["day_end_loss"] == 0
         assert totals["collect"] == pytest.approx(totals["deliver"])
-        assert bank.vault.cash == pytest.approx(rules.STARTING_VAULT_CASH + totals["deliver"])
+        prefix = f"B{bank.number}-"
+        spent = sum(e["price"] for e in state.events if e["type"] == "buy" and e["ultima"].startswith(prefix))
+        assert bank.vault.cash == pytest.approx(rules.STARTING_VAULT_CASH + totals["deliver"] - spent)
 
 
 def test_every_planner_bank_finds_all_its_atms(planner_week):

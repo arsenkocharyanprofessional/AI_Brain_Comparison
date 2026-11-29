@@ -1,6 +1,7 @@
-"""What a brain can tell an Ultima to do in one tick. One action per tick.
+"""What a brain can tell an Ultima to do in one tick. One action per tick;
+the only combination allowed is shooting while driving (Shoot with a path).
 
-More action types (collect, shoot, hand over) are added in later steps.
+Hand over is added with the Convoy (stage 6).
 """
 
 from dataclasses import dataclass
@@ -23,3 +24,24 @@ class Move:
 @dataclass(frozen=True)
 class Collect:
     """Take cash from the own ATM the Ultima is standing at (the tick's action)."""
+
+
+@dataclass(frozen=True)
+class Shoot:
+    """Shoot this enemy Ultima (by id). It must be in line of fire, the shooter
+    needs ammo and must have finished reloading.
+
+    path: where to drive in the same tick, as in Move (empty: stand still).
+    The shot is fired first, from where both stood at the start of the tick.
+    """
+
+    target: str
+    path: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
+class Buy:
+    """Buy the next tier of this upgrade at the shop the Ultima stands at
+    ("speed", "cargo", "armor", "firepower" or "ammo")."""
+
+    upgrade: str

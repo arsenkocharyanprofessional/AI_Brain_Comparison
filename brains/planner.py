@@ -19,15 +19,24 @@ Ultima has no trip (ATMs keep filling).
 
 A trip can be dropped at any moment: its unvisited ATMs simply go back to
 the pool for the next CSP run, and the Ultima drives home with what it
-carries. Today this happens when the cargo is full or the trip would end
-too late. Fight rules (stage 5) will use the same drop_stops.
+carries. This happens when the cargo is full, the trip would end too
+late, or the default fight rule (brains/fighting.py) sends it fleeing home.
+The fight rule decides first each tick; Ultimas it takes over (fighting,
+fleeing, repairing) are left out of planning for that tick. A dead Ultima
+loses its trip, and its ATMs go back to the pool.
+
+Shopping (brains/shopping.py) comes next: a free Ultima at the vault may
+drive to a shop and buy speed or cargo when the shared buy rule says it
+pays off before Friday. Shopping Ultimas are left out of planning too.
 """
 
 from brains.assignment import AtmProblem, Worker, assign_atms
 from brains.base import Brain
 from brains.driving import Driver, standing_at
 from brains.exploration import FrontierExplorer, heading_to
+from brains.fighting import FightRule, add_shots, living_only, without
 from brains.fill_rates import FillRateLearner, global_tick
+from brains.shopping import Shopper
 from engine import rules
 from engine.actions import Collect
 from engine.layout import ATMS_PER_BANK
@@ -35,6 +44,13 @@ from engine.movement import speed_with_cargo
 from engine.geometry import distance, node_xy
 
 # First guesses, to tune at Gate A.
+# What one more tier is worth per tick for one Ultima (tier 1, 2, 3), measured
+# in step 5.6: 5 Planners on 9 layouts with every Ultima upgraded all week.
+# Cargo tiers 2 and 3 showed no measurable gain (trips rarely fill 600).
+UPGRADE_VALUES = {
+    "speed": (191 / 3000, 171 / 3000, 129 / 3000),
+    "cargo": (91 / 3000, 0.0, 0.0),
+}
 MIN_TRIP_CASH = 100          # a trip only visits ATMs expected to hold at least this much
 REPLAN_EVERY_TICKS = 25
 # shortcut: a fixed safety margin for arrival rounding (each stop can waste
@@ -50,12 +66,18 @@ class Planner(Brain):
         self.learner = FillRateLearner()
         self.explorer = FrontierExplorer()
         self.driver = Driver()
+        self.fight = self.make_fight_rule()
+        self.shopper = Shopper(self.driver, UPGRADE_VALUES)
         self.trips = {}             # Ultima id -> ATMs still to visit; [] means driving home
         self.day = None
         self.own_atms_known = 0
         self.last_plan_tick = None
+        self.scout_id = None
         self.csp_nodes = 0          # thinking cost: CSP search nodes
         self.measure_nodes = 0      # thinking cost: nodes used to measure drives
+
+    def make_fight_rule(self) -> FightRule:
+        return FightRule(self.driver)
 
     # Each tick
 
@@ -63,6 +85,37 @@ class Planner(Brain):
         if view.day != self.day:
             self.start_day(view)
         self.learner.observe(view)
+        self.forget_the_dead(view)
+        view = living_only(view)
+        fight_orders = self.fight.orders(view)
+        for ultima_id in self.fight.leaving_work:
+            self.stop_work(ultima_id)
+        calm = without(view, fight_orders)
+        free = {u.id for u in calm.ultimas if u.id not in self.trips and not self.is_scout(calm, u)}
+        shop_orders = self.shopper.orders(calm, free)
+        orders = self.plan_orders(without(calm, shop_orders))
+        orders.update(shop_orders)
+        add_shots(orders, self.fight.shots)     # shooting back while driving on
+        orders.update(fight_orders)
+        return orders
+
+    def forget_the_dead(self, view) -> None:
+        for ultima in view.ultimas:
+            if ultima.respawn_left > 0:
+                self.trips.pop(ultima.id, None)   # its ATMs go back to the pool
+                self.explorer.forget(ultima.id)
+                self.fight.forget(ultima.id)
+                self.shopper.forget(ultima.id)
+
+    def stop_work(self, ultima_id) -> None:
+        """Fleeing or chasing: drop the trip (or stop exploring); the fight rule drives it."""
+        if ultima_id in self.trips:
+            self.drop_stops(ultima_id)
+        self.explorer.forget(ultima_id)
+        self.shopper.forget(ultima_id)
+
+    def plan_orders(self, view) -> dict:
+        """Trips, exploring and waiting, for the Ultimas the fight rule left alone."""
         finished = self.finish_trips(view)
         orders = self.collect_orders(view)
         if self.should_plan(view, finished):
@@ -81,6 +134,7 @@ class Planner(Brain):
     def start_day(self, view) -> None:
         """Every Ultima starts the day at the vault, so old trips are void."""
         self.day = view.day
+        self.scout_id = view.ultimas[-1].id   # fixed, even when it is dead or fighting
         self.trips.clear()
         self.last_plan_tick = None
 
@@ -110,32 +164,33 @@ class Planner(Brain):
             cash_now = view.atm_cash_here[atm]
             # The ATM fills once more before the collect happens.
             cash_then = min(rules.ATM_CAP, cash_now + self.learner.rate(atm))
-            taken = min(cash_then, rules.CARGO_CAPACITY - ultima.cargo)
+            taken = min(cash_then, ultima.cargo_capacity - ultima.cargo)
             cargo_after = ultima.cargo + taken
-            if not self.trip_fits(view, ultima.id, atm, cargo_after, stops):
+            if not self.trip_fits(view, ultima, atm, cargo_after, stops):
                 self.drop_stops(ultima.id)
-                if not self.trip_fits(view, ultima.id, atm, cargo_after, []):
+                if not self.trip_fits(view, ultima, atm, cargo_after, []):
                     continue  # even straight home would be late with this cash: leave it
             self.learner.collected(view, atm, cash_left=cash_then - taken)
             orders[ultima.id] = Collect()
         return orders
 
-    def trip_fits(self, view, ultima_id, here, cargo, stops) -> bool:
+    def trip_fits(self, view, ultima, here, cargo, stops) -> bool:
         """After collecting here: room for the next stops, and home before the day ends.
 
         The next stops' cash is judged as of now; it is checked again on arrival.
         """
-        if stops and cargo >= rules.CARGO_CAPACITY - FULL_EPSILON:
+        if stops and cargo >= ultima.cargo_capacity - FULL_EPSILON:
             return False
         now = global_tick(view)
         expected = {atm: self.learner.expected_cash(atm, now) for atm in stops}
-        worker = Worker(ultima_id, here, cargo)
+        worker = Worker(ultima.id, here, cargo, ultima.cargo_capacity, ultima.top_speed)
         problem = AtmProblem(view.known_map, view.vault_node, [worker], expected, ticks_left=0)
         self.measure_nodes += problem.route_nodes
         if stops:
             ticks = problem.ticks_in_order(worker, stops)   # ends at the vault
         else:
-            ticks = problem.meters(here, view.vault_node) / speed_with_cargo(cargo)
+            ticks = problem.meters(here, view.vault_node) / speed_with_cargo(
+                cargo, ultima.cargo_capacity, ultima.top_speed)
         ticks_after_collect = view.ticks_left - 1
         return ticks <= ticks_after_collect - TIME_MARGIN_TICKS
 
@@ -195,7 +250,7 @@ class Planner(Brain):
 
     def is_scout(self, view, ultima) -> bool:
         still_searching = len(self.learner.low) < ATMS_PER_BANK
-        return still_searching and ultima.id == view.ultimas[-1].id
+        return still_searching and ultima.id == self.scout_id
 
     def plan_trips(self, view) -> None:
         self.last_plan_tick = view.tick
@@ -203,7 +258,8 @@ class Planner(Brain):
         candidates = self.candidate_atms(view, free)
         if not candidates:
             return
-        workers = [Worker(ultima.id, heading_to(ultima), ultima.cargo) for ultima in free]
+        workers = [Worker(ultima.id, heading_to(ultima), ultima.cargo, ultima.cargo_capacity, ultima.top_speed)
+                   for ultima in free]
         ticks_left = view.ticks_left - TIME_MARGIN_TICKS
         assignment = assign_atms(view.known_map, view.vault_node, workers, candidates, ticks_left)
         self.csp_nodes += assignment.csp_nodes

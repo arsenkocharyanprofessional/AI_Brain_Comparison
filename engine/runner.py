@@ -9,28 +9,33 @@ code, so an order that breaks the rules is a bug: the game stops with a
 clear error instead of quietly ignoring it.
 """
 
-from engine.actions import Collect, Move
+from engine.actions import Buy, Collect, Move, Shoot
 from engine.game import play_week
+from engine.line_of_fire import targets_in_line_of_fire
 from engine.state import Bank, GameState
 from engine.view import bank_view, ultima_positions
 
-ALLOWED_ACTIONS = (Move, Collect)
+ALLOWED_ACTIONS = (Move, Collect, Shoot, Buy)
 
 
 def check_orders(bank: Bank, orders: dict) -> None:
-    own_ids = {ultima.id for ultima in bank.ultimas}
+    ultimas_by_id = {ultima.id: ultima for ultima in bank.ultimas}
     for ultima_id, action in orders.items():
-        if ultima_id not in own_ids:
+        if ultima_id not in ultimas_by_id:
             raise ValueError(f"Bank {bank.number} gave an order to {ultima_id}, which is not its Ultima")
         if action is None:
             continue  # wait
+        if ultimas_by_id[ultima_id].is_dead:
+            raise ValueError(f"{ultima_id} is dead and cannot act")
         if not isinstance(action, ALLOWED_ACTIONS):
             raise ValueError(f"{ultima_id} got an unknown action: {action!r}")
-        if isinstance(action, Move):
+        if isinstance(action, (Move, Shoot)):
             unknown = [node for node in action.path if node not in bank.knowledge.streets]
             if unknown:
                 raise ValueError(f"{ultima_id} was sent to intersections on no known street: {unknown}")
-        # Collecting away from an own ATM is refused by engine/cash.py.
+        # Collecting away from an own ATM is refused by engine/cash.py,
+        # a shot that breaks the rules by engine/shooting.py, and a purchase
+        # that breaks them by engine/shop.py.
 
 
 def brain_controller(brains: list):
@@ -38,7 +43,8 @@ def brain_controller(brains: list):
 
     def controller(state: GameState) -> dict:
         positions = ultima_positions(state)
-        views = [bank_view(state, bank, positions) for bank in state.banks]
+        targets = targets_in_line_of_fire(state, positions)
+        views = [bank_view(state, bank, positions, targets) for bank in state.banks]
         actions = {}
         for bank, brain, view in zip(state.banks, brains, views):
             orders = brain.decide(view) or {}
