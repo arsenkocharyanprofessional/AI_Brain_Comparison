@@ -47,7 +47,7 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 * [x] 5.5 Default fight rule in the shared base (shoot back, flee at low HP). Done when: Planners survive attacks more often than standing still.
 * [x] 5.6 Shops: upgrades, buy rule, reserve. Done when: brains buy early and stop near Friday.
 * [x] 5.7 Viewer: HP, ammo, cargo bars, shots and deaths shown. Done when: a fight is clearly visible in the replay.
-* [ ] GATE B: fights happen often enough to matter (count them per game).
+* [x] GATE B: fights happen often enough to matter (count them per game). Done with Arsen: drive and shoot, 30 damage, flee at 40, ring unchanged (numbers in CLAUDE.md Report notes).
 
 ## Stage 6: Smart brains (one at a time, each ends with a test game vs 4 Planners)
 * [ ] 6.1 Hunter: target prediction, interception with A*, expected value attack check.
