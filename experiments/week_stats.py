@@ -73,7 +73,8 @@ def fights_started(events, prefix: str, by_us: bool) -> list:
     return outcomes
 
 
-def brain_stats(state, seat, brain) -> dict:
+def brain_stats(state, seat, brain, names) -> dict:
+    """names: the brain playing each seat, for who killed whom."""
     prefix = f"B{seat}-"
     events = [e for e in state.events if (e.get("ultima") or e.get("shooter") or "").startswith(prefix)]
     decisions = Counter(d["how"] for d in brain.decision_log())
@@ -98,6 +99,10 @@ def brain_stats(state, seat, brain) -> dict:
         "handovers": sum(1 for e in events if e["type"] == "handover"),
         "cash handed over": sum(e["amount"] for e in events if e["type"] == "handover"),
     }
+    for victim_brain in BRAIN_ORDER:
+        stats[f"killed {victim_brain} Ultimas"] = sum(
+            1 for e in state.events if e["type"] == "death" and e["killer"] and e["killer"].startswith(prefix)
+            and names[int(e["victim"][1])] == victim_brain)
     for event in events:
         if event["type"] == "buy":
             key = f"bought {event['upgrade']} tier {event['tier']}"
@@ -127,7 +132,8 @@ def play_week(job) -> dict:
     play_game(state, brains)
     seconds = time.time() - started
     return {"layout": layout, "rotation": rotation, "seconds": seconds,
-            "brains": {name: brain_stats(state, seat, brain) for seat, (name, brain) in enumerate(zip(names, brains))}}
+            "brains": {name: brain_stats(state, seat, brain, names)
+                       for seat, (name, brain) in enumerate(zip(names, brains))}}
 
 
 def summary(weeks) -> dict:
