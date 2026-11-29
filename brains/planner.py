@@ -90,13 +90,20 @@ class Planner(Brain):
         fight_orders = self.fight.orders(view)
         for ultima_id in self.fight.leaving_work:
             self.stop_work(ultima_id)
-        calm = without(view, fight_orders)
+        orders = self.work_orders(without(view, fight_orders))
+        add_shots(orders, self.fight.shots)     # shooting back while driving on
+        orders.update(fight_orders)
+        return orders
+
+    def work_orders(self, calm) -> dict:
+        """Shopping, trips, exploring and waiting for the Ultimas the fight rule left alone.
+
+        Brains built on the Planner add their personality here.
+        """
         free = {u.id for u in calm.ultimas if u.id not in self.trips and not self.is_scout(calm, u)}
         shop_orders = self.shopper.orders(calm, free)
         orders = self.plan_orders(without(calm, shop_orders))
         orders.update(shop_orders)
-        add_shots(orders, self.fight.shots)     # shooting back while driving on
-        orders.update(fight_orders)
         return orders
 
     def forget_the_dead(self, view) -> None:
