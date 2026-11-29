@@ -51,7 +51,7 @@ def test_hit_chance_and_damage_numbers():
     assert hit_chance(0) == pytest.approx(0.9)
     assert hit_chance(25) == pytest.approx(0.65)
     assert hit_chance(50) == pytest.approx(0.4)
-    assert damage(rules.FIREPOWER, rules.ARMOR) == 40
+    assert damage(rules.FIREPOWER, rules.ARMOR) == 30
     assert damage(8, 5) == rules.MIN_DAMAGE
 
 
@@ -112,7 +112,7 @@ def test_hit_rate_matches_the_chance(duel):
 
 
 def kill_chance_with_full_ammo(hit: float) -> float:
-    """Chance of enough hits to kill (3 at 40 damage) in 12 shots."""
+    """Chance of enough hits to kill (4 at 30 damage) in 12 shots."""
     hits_needed = math.ceil(rules.MAX_HP / damage(rules.FIREPOWER, rules.ARMOR))
     shots = rules.MAX_AMMO
     return sum(math.comb(shots, k) * hit**k * (1 - hit)**(shots - k) for k in range(hits_needed, shots + 1))
@@ -148,8 +148,8 @@ def test_two_sided_duel_is_even(duel):
             play_tick(state, orders)
         a_wins += b.hp == 0 and a.hp > 0
         b_wins += a.hp == 0 and b.hp > 0
-    # Most duels end with a winner; at 40 damage about 1 in 5 end with both dead (same tick).
-    assert a_wins + b_wins > 0.7 * games
+    # Most duels end with a winner; some end with both dead in the same tick.
+    assert a_wins + b_wins > 0.75 * games
     assert a_wins / (a_wins + b_wins) == pytest.approx(0.5, abs=0.07)
 
 

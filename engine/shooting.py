@@ -5,7 +5,7 @@
   a finished reload, and the target in line of fire (engine/line_of_fire.py).
 * Hit chance falls in a straight line from 90 percent at 0 m to 40 percent
   at 50 m (straight line distance at the start of the tick).
-* A hit does attacker firepower minus target armor, at least 5 (40 by default).
+* A hit does attacker firepower minus target armor, at least 5 (30 by default).
 * After a shot the Ultima reloads: shooting on tick 10, it may shoot again on
   tick 12. It may drive or collect on tick 11.
 

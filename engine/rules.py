@@ -22,7 +22,7 @@ SPEED_M_PER_TICK = 35           # 25 until Gate A: too slow for the 3 km map
 FULL_CARGO_SPEED_SHARE = 0.7  # speed at full cargo
 MAX_HP = 100
 ARMOR = 5
-FIREPOWER = 45                # a hit does 40: three hits kill (Gate B, was 25)
+FIREPOWER = 35                # a hit does 30: four hits kill (Gate B, was 25)
 MIN_DAMAGE = 5
 MAX_AMMO = 12
 RELOAD_TICKS = 2
@@ -41,7 +41,7 @@ UPGRADE_LEVELS = {
     "speed": (SPEED_M_PER_TICK, 38, 41, 44),
     "cargo": (CARGO_CAPACITY, 750, 900, 1050),
     "armor": (ARMOR, 8, 11, 14),
-    "firepower": (FIREPOWER, 50, 55, 60),
+    "firepower": (FIREPOWER, 40, 45, 50),
     "ammo": (MAX_AMMO, 16, 20, 24),
 }
 UPGRADE_PRICES = (100, 150, 200)   # tier 1, 2, 3; the same for every upgrade (step 5.6, measured)
