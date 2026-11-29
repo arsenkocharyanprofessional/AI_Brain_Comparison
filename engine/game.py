@@ -11,8 +11,8 @@ After the last tick of a day comes the day end. After Friday the game is over.
 """
 
 from engine import rules
-from engine.actions import Buy, Collect, Move, Shoot
-from engine.cash import collect, drop_off
+from engine.actions import Buy, Collect, Handover, Move, Shoot
+from engine.cash import collect, drop_off, hand_over
 from engine.death import respawn, respawn_tick
 from engine.events import log_event
 from engine.movement import move
@@ -71,15 +71,28 @@ def all_ultimas(state: GameState):
         yield from bank.ultimas
 
 
-def shooting_phase(state: GameState, actions: dict) -> None:
+def shooting_phase(state: GameState, actions: dict, positions: dict) -> None:
     shots = {ultima_id: action.target for ultima_id, action in actions.items() if isinstance(action, Shoot)}
-    shoot_all(state, shots, ultima_positions(state))
+    shoot_all(state, shots, positions)
 
 
 def orders_of_the_living(state: GameState, actions: dict) -> dict:
     """Orders were given before the shots; an Ultima killed this tick carries out none of them."""
     dead = {ultima.id for ultima in all_ultimas(state) if ultima.is_dead}
     return {ultima_id: action for ultima_id, action in actions.items() if ultima_id not in dead}
+
+
+def handover_phase(state: GameState, actions: dict, positions: dict) -> None:
+    handovers = {ultima_id: action.receiver for ultima_id, action in actions.items() if isinstance(action, Handover)}
+    passed_on = set(handovers) & set(handovers.values())
+    if passed_on:
+        # Cash that is handed on in the tick it arrives would depend on the order.
+        raise ValueError(f"These Ultimas both give and receive cash in one tick: {sorted(passed_on)}")
+    ultimas = {ultima.id: ultima for ultima in all_ultimas(state)}
+    for giver_id, receiver_id in sorted(handovers.items()):
+        amount = hand_over(ultimas[giver_id], ultimas[receiver_id], positions)
+        if amount > 0:
+            log_event(state, "handover", ultima=giver_id, receiver=receiver_id, amount=amount)
 
 
 def movement_phase(state: GameState, actions: dict) -> None:
@@ -116,9 +129,10 @@ def play_tick(state: GameState, actions: dict | None = None) -> None:
     """Play one tick. actions maps an Ultima id to its action for this tick."""
     actions = actions or {}
     fill_atms(state)
-    shooting_phase(state, actions)
+    positions = ultima_positions(state)   # start of tick: shots and handovers use these
+    shooting_phase(state, actions, positions)
     actions = orders_of_the_living(state, actions)   # killed by a shot: it does nothing else
-    # Handovers come with the Convoy (stage 6).
+    handover_phase(state, actions, positions)
     movement_phase(state, actions)
     collection_phase(state, actions)
     buying_phase(state, actions)

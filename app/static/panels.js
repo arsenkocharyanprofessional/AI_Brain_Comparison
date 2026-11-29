@@ -108,6 +108,7 @@ function eventText(event) {
   switch (event.type) {
     case "collect": return ultimaName(event.ultima) + " collected " + amount + " at an ATM";
     case "deliver": return ultimaName(event.ultima) + " delivered " + amount + " to its vault";
+    case "handover": return ultimaName(event.ultima) + " handed " + amount + " to " + ultimaName(event.receiver);
     case "day_end_loss": return ultimaName(event.ultima) + " lost " + amount + " still carried at day end";
     case "day_end": return "End of " + DAY_NAMES[event.day - 1];
     case "shot": return shotText(event);

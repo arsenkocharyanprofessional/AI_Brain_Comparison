@@ -1,7 +1,5 @@
 """What a brain can tell an Ultima to do in one tick. One action per tick;
 the only combination allowed is shooting while driving (Shoot with a path).
-
-Hand over is added with the Convoy (stage 6).
 """
 
 from dataclasses import dataclass
@@ -45,3 +43,12 @@ class Buy:
     ("speed", "cargo", "armor", "firepower" or "ammo")."""
 
     upgrade: str
+
+
+@dataclass(frozen=True)
+class Handover:
+    """Give all carried cash that fits to this teammate (by id), if it is within
+    HANDOVER_RANGE_M (straight line, start of tick positions). The giver's action
+    for the tick; the receiver can still do anything else in the same tick."""
+
+    receiver: str

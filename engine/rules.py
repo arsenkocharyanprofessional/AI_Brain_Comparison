@@ -32,6 +32,7 @@ CARGO_CAPACITY = 600
 RESPAWN_TICKS = 40
 REPAIR_HP_PER_TICK = 4        # while parked at the own vault
 AMMO_PRICE = 1                # cash per shot, refilled at the own vault
+HANDOVER_RANGE_M = 30          # Convoy: two Ultimas of one bank this close can hand over cash
 LOOT_SHARE = 0.6             # killer's share of the victim's cargo, if it fits
 VISION_M = 150                # setup option; experiments always use 150
 
