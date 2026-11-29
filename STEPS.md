@@ -53,7 +53,7 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 * [x] 6.1 Hunter: target prediction, interception with A*, expected value attack check.
 * [x] 6.2 Tactician: Expectimax with chance nodes, 2 vs 2 help, node limit.
 * [x] 6.3 Strategist: Bayesian strength per bank, A* cost penalty, payoff tables, Friday boldness.
-* [ ] 6.4 Convoy: courier transfers, meeting points, escorts, cash rescue.
+* [x] 6.4 Convoy: courier transfers, meeting points, escorts, cash rescue. (Escorts moved to balancing, Arsen's choice.)
 * [ ] 6.5 Decision log with reasons for every brain. Done when: the viewer shows why an Ultima did what it did.
 
 ## Stage 7: Balancing
