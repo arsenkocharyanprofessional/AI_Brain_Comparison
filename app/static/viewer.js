@@ -171,7 +171,17 @@ function drawUltimas() {
     // not redrawn on every animation step.
     const marker = L.marker(replay.frames[0].ultimas[index].slice(0, 2), { icon: icon, zIndexOffset: 1000 });
     marker.bindTooltip(() => ultimaLabel(index));
+    marker.on("click", () => selectUltima(id));  // panels.js: its decisions in the Why panel
     ultimaMarkers.push(marker.addTo(map));
+  });
+}
+
+function markSelectedUltima(selectedId) {
+  ultimaMarkers.forEach((marker, index) => {
+    const element = marker.getElement();
+    if (element) {
+      element.classList.toggle("selected", replay.meta.ultimas[index] === selectedId);
+    }
   });
 }
 
