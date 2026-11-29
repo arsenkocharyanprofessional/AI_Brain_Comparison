@@ -34,7 +34,7 @@ from brains.assignment import AtmProblem, Worker, assign_atms
 from brains.base import Brain
 from brains.driving import Driver, standing_at
 from brains.exploration import FrontierExplorer, heading_to
-from brains.fighting import FightRule, living_only, without
+from brains.fighting import FightRule, add_shots, living_only, without
 from brains.fill_rates import FillRateLearner, global_tick
 from brains.shopping import Shopper
 from engine import rules
@@ -88,13 +88,14 @@ class Planner(Brain):
         self.forget_the_dead(view)
         view = living_only(view)
         fight_orders = self.fight.orders(view)
-        for ultima_id in self.fight.fleeing:
+        for ultima_id in self.fight.leaving_work:
             self.stop_work(ultima_id)
         calm = without(view, fight_orders)
         free = {u.id for u in calm.ultimas if u.id not in self.trips and not self.is_scout(calm, u)}
         shop_orders = self.shopper.orders(calm, free)
         orders = self.plan_orders(without(calm, shop_orders))
         orders.update(shop_orders)
+        add_shots(orders, self.fight.shots)     # shooting back while driving on
         orders.update(fight_orders)
         return orders
 
@@ -107,7 +108,7 @@ class Planner(Brain):
                 self.shopper.forget(ultima.id)
 
     def stop_work(self, ultima_id) -> None:
-        """Fleeing: drop the trip (or stop exploring); the fight rule drives it home."""
+        """Fleeing or chasing: drop the trip (or stop exploring); the fight rule drives it."""
         if ultima_id in self.trips:
             self.drop_stops(ultima_id)
         self.explorer.forget(ultima_id)

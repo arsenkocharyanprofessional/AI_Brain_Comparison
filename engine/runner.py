@@ -29,7 +29,7 @@ def check_orders(bank: Bank, orders: dict) -> None:
             raise ValueError(f"{ultima_id} is dead and cannot act")
         if not isinstance(action, ALLOWED_ACTIONS):
             raise ValueError(f"{ultima_id} got an unknown action: {action!r}")
-        if isinstance(action, Move):
+        if isinstance(action, (Move, Shoot)):
             unknown = [node for node in action.path if node not in bank.knowledge.streets]
             if unknown:
                 raise ValueError(f"{ultima_id} was sent to intersections on no known street: {unknown}")

@@ -6,10 +6,10 @@ import pytest
 
 from brains.attacker import Attacker
 from brains.driving import Driver
-from brains.fighting import FLEE_HP, FightRule, living_only
+from brains.fighting import FLEE_HP, FightRule, add_shots, living_only
 from brains.greedy import Greedy
 from brains.planner import Planner
-from engine.actions import Move, Shoot
+from engine.actions import Collect, Move, Shoot
 from engine.runner import play_game
 from engine.state import create_state_from_file
 from engine.view import bank_view, ultima_positions
@@ -36,25 +36,36 @@ def with_ultima(view, ultima_id, **changes):
 
 def test_shoots_back_at_the_shooter(duel):
     state, a, b = duel
+    rule = FightRule(Driver())
     view = with_ultima(view_of(state, 1), b.id, shot_by=(a.id,))
-    assert FightRule(Driver()).orders(view)[b.id] == Shoot(a.id)
+    assert rule.orders(view) == {}                  # the plan keeps the Ultima
+    assert rule.shots == {b.id: a.id}
 
 
-def test_holds_its_spot_while_reloading_then_shoots_again(duel):
+def test_keeps_driving_its_plan_while_shooting_back(duel):
+    state, a, b = duel
+    plan = {b.id: Move((b.edge[1],))}
+    assert add_shots(plan, {b.id: a.id})[b.id] == Shoot(a.id, (b.edge[1],))
+    assert add_shots({}, {b.id: a.id})[b.id] == Shoot(a.id)          # waiting: shoots from the spot
+    assert add_shots({b.id: Collect()}, {b.id: a.id})[b.id] == Collect()   # a collect keeps its tick
+
+
+def test_shoots_again_after_reloading(duel):
     state, a, b = duel
     rule = FightRule(Driver())
     rule.orders(with_ultima(view_of(state, 1), b.id, shot_by=(a.id,)))
-    orders = rule.orders(with_ultima(view_of(state, 1), b.id, reload_left=1))
-    assert b.id in orders and orders[b.id] is None      # holds, not back to the plan
-    assert rule.orders(view_of(state, 1))[b.id] == Shoot(a.id)
+    rule.orders(with_ultima(view_of(state, 1), b.id, reload_left=1))
+    assert rule.shots == {}                         # reloading: just follows the plan
+    rule.orders(view_of(state, 1))
+    assert rule.shots == {b.id: a.id}
 
 
 def test_fight_ends_when_the_enemy_leaves_line_of_fire(duel):
     state, a, b = duel
     rule = FightRule(Driver())
     rule.orders(with_ultima(view_of(state, 1), b.id, shot_by=(a.id,)))
-    away = with_ultima(view_of(state, 1), b.id, targets=())
-    assert b.id not in rule.orders(away)
+    rule.orders(with_ultima(view_of(state, 1), b.id, targets=()))
+    assert rule.shots == {} and b.id not in rule.enemy
 
 
 def knows_whole_map(state, bank_number):
@@ -67,8 +78,9 @@ def test_flees_home_at_low_hp(duel):
     rule = FightRule(Driver())
     view = with_ultima(view_of(state, 1), b.id, shot_by=(a.id,), hp=FLEE_HP)
     order = rule.orders(view)[b.id]
-    assert isinstance(order, Move) and order.path[-1] == view.vault_node
-    assert rule.fleeing == {b.id}
+    assert isinstance(order, Shoot) and order.target == a.id      # shoots back on the way
+    assert order.path[-1] == view.vault_node
+    assert rule.leaving_work == {b.id}
 
 
 def test_flees_home_without_ammo(duel):
@@ -89,8 +101,22 @@ def test_waits_at_the_vault_until_fully_repaired():
 def test_planner_never_starts_a_fight_but_the_attacker_does(duel):
     state, a, b = duel
     assert own(view_of(state, 0), a.id).targets == (b.id,)
-    assert FightRule(Driver()).orders(view_of(state, 0)) == {}
-    assert FightRule(Driver(), attack_on_sight=True).orders(view_of(state, 0))[a.id] == Shoot(b.id)
+    planner_rule = FightRule(Driver())
+    assert planner_rule.orders(view_of(state, 0)) == {} and planner_rule.shots == {}
+    knows_whole_map(state, 0)
+    attack = FightRule(Driver(), attack_on_sight=True).orders(view_of(state, 0))[a.id]
+    assert isinstance(attack, Shoot) and attack.target == b.id
+
+
+def test_the_attacker_chases_a_target_in_sight(duel):
+    state, a, b = duel
+    knows_whole_map(state, 0)
+    rule = FightRule(Driver(), attack_on_sight=True)
+    rule.orders(view_of(state, 0))                  # the fight starts
+    out_of_line = with_ultima(view_of(state, 0), a.id, targets=(), reload_left=1)
+    chase = rule.orders(out_of_line)[a.id]
+    assert isinstance(chase, Move) and chase.path[-1] == b.edge[1]   # where b is heading
+    assert rule.leaving_work == {a.id}
 
 
 def test_dead_ultimas_get_no_orders(duel):

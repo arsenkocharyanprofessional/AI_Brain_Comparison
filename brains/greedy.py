@@ -16,7 +16,7 @@ from brains.astar import astar, nearest_match
 from brains.base import Brain
 from brains.driving import Driver, meters_to_heading, standing_at
 from brains.exploration import FrontierExplorer, heading_to
-from brains.fighting import FightRule, living_only, without
+from brains.fighting import FightRule, add_shots, living_only, without
 from brains.fill_rates import global_tick
 from engine import rules
 from engine.actions import Collect
@@ -48,9 +48,10 @@ class Greedy(Brain):
                 self.forget(ultima.id)
         view = living_only(view)
         fight_orders = self.fight.orders(view)
-        for ultima_id in self.fight.fleeing:
+        for ultima_id in self.fight.leaving_work:
             self.forget(ultima_id)  # the fight rule drives it home; it picks a new target later
         orders = self.plan_orders(without(view, fight_orders))
+        add_shots(orders, self.fight.shots)     # shooting back while driving on
         orders.update(fight_orders)
         return orders
 

@@ -12,14 +12,7 @@ from engine.line_of_fire import targets_in_line_of_fire
 from engine.runner import check_orders
 from engine.view import bank_view, ultima_positions
 from tests.test_line_of_fire import on_street
-from tests.test_shooting import duel  # noqa: F401  (the shared duel fixture)
-
-
-class AlwaysHit:
-    """Dice that always hit, so a test knows exactly what happens."""
-
-    def random(self):
-        return 0.0
+from tests.test_shooting import AlwaysHit, duel  # noqa: F401  (duel: the shared fixture)
 
 
 def sure_shots(state, *ultimas):

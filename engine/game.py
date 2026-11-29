@@ -3,8 +3,9 @@
 A week is 5 days (Monday to Friday) of 600 ticks each. Every tick:
   1. ATMs fill.
   2. Every Ultima's action is resolved, all from the same starting snapshot,
-     in this fixed order: shots, handovers, movement, collection, shop
-     purchases, automatic vault drop off, then repair and ammo at the vault.
+     in this fixed order: shots, handovers, movement (an Ultima that shot
+     may drive on in the same tick), collection, shop purchases, automatic
+     vault drop off, then repair and ammo at the vault.
   3. Every Ultima looks around, and its bank learns what it sees.
 After the last tick of a day comes the day end. After Friday the game is over.
 """
@@ -86,6 +87,8 @@ def movement_phase(state: GameState, actions: dict) -> None:
         action = actions.get(ultima.id)
         if isinstance(action, Move):
             move(state.graph, ultima, action)
+        elif isinstance(action, Shoot) and action.path:
+            move(state.graph, ultima, Move(action.path))   # it shot first, now it drives on
 
 
 def collection_phase(state: GameState, actions: dict) -> None:

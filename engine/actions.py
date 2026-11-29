@@ -1,4 +1,5 @@
-"""What a brain can tell an Ultima to do in one tick. One action per tick.
+"""What a brain can tell an Ultima to do in one tick. One action per tick;
+the only combination allowed is shooting while driving (Shoot with a path).
 
 Hand over is added with the Convoy (stage 6).
 """
@@ -28,9 +29,14 @@ class Collect:
 @dataclass(frozen=True)
 class Shoot:
     """Shoot this enemy Ultima (by id). It must be in line of fire, the shooter
-    needs ammo and must have finished reloading."""
+    needs ammo and must have finished reloading.
+
+    path: where to drive in the same tick, as in Move (empty: stand still).
+    The shot is fired first, from where both stood at the start of the tick.
+    """
 
     target: str
+    path: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
