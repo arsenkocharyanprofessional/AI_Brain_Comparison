@@ -105,15 +105,20 @@ def duel_odds(our_needed: int, their_needed: int, our_hit: float, their_hit: flo
     return Duel(win, lose, draw, our_shots, hits_taken_alive * their_damage)
 
 
-def duel_against(ours, rival, distance_m: float) -> Duel:
-    """Our Ultima (an own Ultima from the view) against a seen rival, at this distance."""
+def duel_against(ours, rival, distance_m: float, shots_each: int | None = None) -> Duel:
+    """Our Ultima (an own Ultima from the view) against a seen rival, at this distance.
+
+    shots_each: when set, each side fires at most this many shots (an
+    Ultima that does not chase only gets the shots of a drive past).
+    """
     hit = hit_chance(min(distance_m, rules.SHOT_RANGE_M))
     their_damage = damage(rules.FIREPOWER, ours.armor)
     return duel_odds(
         our_needed=hits_needed(rival.hp, ours.firepower, rules.ARMOR),
         their_needed=hits_needed(ours.hp, rules.FIREPOWER, ours.armor),
         our_hit=hit, their_hit=hit,
-        our_ammo=ours.ammo, their_ammo=rules.MAX_AMMO,
+        our_ammo=ours.ammo if shots_each is None else min(ours.ammo, shots_each),
+        their_ammo=rules.MAX_AMMO if shots_each is None else min(rules.MAX_AMMO, shots_each),
         their_damage=their_damage)
 
 
@@ -123,13 +128,14 @@ def expected_loot(ours, rival) -> float:
 
 
 def attack_check(ours, rival, distance_m: float, ticks_to_fight: float = 0.0,
-                 margin: float = 1.0) -> AttackCheck:
+                 margin: float = 1.0, shots_each: int | None = None) -> AttackCheck:
     """Expected gain against expected cost; attack when gain > margin x cost.
 
     ticks_to_fight: driving time to the meeting point (0 when already in line of fire).
     margin: 1 for the hunter; collectors ask for more (a very good chance only).
+    shots_each: the shots each side gets, when we will not chase (collectors).
     """
-    duel = duel_against(ours, rival, distance_m)
+    duel = duel_against(ours, rival, distance_m, shots_each)
     loot = expected_loot(ours, rival)
     gain = duel.win * loot
     ammo_cost = duel.our_shots * rules.AMMO_PRICE

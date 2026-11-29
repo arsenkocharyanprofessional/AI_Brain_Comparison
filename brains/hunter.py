@@ -58,6 +58,9 @@ PATROL_BAND_M = 50                        # intersections within this of that di
 PATROL_WAIT_TICKS = 100
 FIGHT_DISTANCE_GUESS_M = 25               # at a meeting point: the middle of the 50 m range
 COLLECTOR_MARGIN = 2.0                    # collectors attack only when gain > 2 x cost
+# A collector does not chase: driving past, two Ultimas stay in line of fire
+# 2 to 3 ticks (step 5.1), so with the 2 tick reload each side gets about 2 shots.
+COLLECTOR_SHOTS = 2
 FIGHT_GAP_TICKS = 20                      # a fight ends after this long without shots (CLAUDE.md, Experiments)
 
 # What one more tier is worth per tick to the hunter, measured in part 4
@@ -139,7 +142,7 @@ class Hunter(Planner):
         for ultima in collectors.ultimas:
             if ultima.id in self.fight.shots or not can_shoot(ultima):
                 continue            # already fighting back, or cannot shoot
-            best = self.best_shot(collectors, ultima, COLLECTOR_MARGIN)
+            best = self.best_shot(collectors, ultima, COLLECTOR_MARGIN, COLLECTOR_SHOTS)
             if best is None:
                 continue
             rival, check = best
@@ -148,13 +151,14 @@ class Hunter(Planner):
                 orders[ultima.id] = shoot_while(order, rival.id)
                 self.log_shot(collectors, ultima, "takes a chance on", rival, check)
 
-    def best_shot(self, view, ultima, margin: float):
+    def best_shot(self, view, ultima, margin: float, shots_each: int | None = None):
         """The loaded enemy in line of fire most worth shooting, with its check, or None."""
         best, best_value = None, 0.0
         for rival in view.enemies:
             if rival.id not in ultima.targets or rival.cargo_label == "empty":
                 continue
-            check = attack_check(ultima, rival, distance(ultima.xy, rival.xy), margin=margin)
+            check = attack_check(ultima, rival, distance(ultima.xy, rival.xy), margin=margin,
+                                 shots_each=shots_each)
             value = check.gain - margin * check.cost
             if check.attack and value > best_value:
                 best, best_value = (rival, check), value

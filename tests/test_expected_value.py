@@ -175,3 +175,10 @@ def test_win_chance_matches_engine_duels(gap_m):
     predicted = duel_odds(4, 4, hit_chance(gap_m), hit_chance(gap_m), 12, 12, 30).win
     # 400 duels: standard error about 0.025, so 0.08 is more than 3 of them.
     assert wins / games == pytest.approx(predicted, abs=0.08)
+
+
+def test_a_drive_past_with_two_shots_cannot_kill_a_healthy_rival():
+    healthy = attack_check(ultima(), rival("heavy"), 25, shots_each=2)
+    assert healthy.duel.win == 0 and not healthy.attack
+    wounded = attack_check(ultima(), rival("heavy", hp=40), 25, shots_each=2)
+    assert wounded.duel.win == pytest.approx(0.65 ** 2)       # both shots must hit

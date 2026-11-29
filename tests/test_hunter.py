@@ -51,10 +51,19 @@ def test_a_collector_lets_the_same_chance_go():
 
 
 def test_a_collector_takes_a_very_good_chance():
-    # Heavy rival 25 m away: gain 159 against cost 33.
+    # A wounded heavy rival 25 m away: two hits kill it, which the 2 shots of a drive past can do.
     state, ours, theirs = meeting(25, 0, their_cargo=450)
+    theirs.hp = 40
     order = order_for(state, ours)
     assert isinstance(order, Shoot) and order.target == theirs.id
+
+
+def test_a_collector_does_not_attack_a_healthy_rival_it_cannot_finish():
+    # Full HP needs 4 hits; a collector that does not chase gets about 2 shots.
+    state, ours, theirs = meeting(25, 0, their_cargo=450)
+    assert not isinstance(order_for(state, ours), Shoot)
+    state, hunter, theirs = meeting(25, HUNTER, their_cargo=450)
+    assert isinstance(order_for(state, hunter), Shoot)        # the hunter, who chases, does
 
 
 def test_nobody_attacks_an_empty_rival():
