@@ -136,3 +136,27 @@ def test_one_fight_is_logged_once():
     attacks = [d for d in brain.decisions if d["how"] == "attacks"]
     assert len(attacks) == 1
     assert attacks[0]["target"] == theirs.id and 0 < attacks[0]["win_chance"] < 1
+
+
+def test_the_bank_remembers_loaded_rivals_for_a_while():
+    from brains.hunter import MEMORY_TICKS
+    state, ours, theirs = meeting(25, 0, their_cargo=450)
+    brain = Hunter()
+    brain.decide(view_of(state, 0))
+    assert theirs.id in brain.sightings
+    state.banks[1].ultimas[0].respawn_left = 5          # out of sight (dead rivals are not seen)
+    state.tick += MEMORY_TICKS
+    brain.decide(view_of(state, 0))
+    assert theirs.id in brain.sightings                 # still remembered after MEMORY_TICKS
+    state.tick += 1
+    brain.decide(view_of(state, 0))
+    assert theirs.id not in brain.sightings             # then forgotten
+
+
+def test_a_rival_seen_empty_is_forgotten():
+    state, ours, theirs = meeting(25, 0, their_cargo=450)
+    brain = Hunter()
+    brain.decide(view_of(state, 0))
+    theirs.cargo = 0
+    brain.decide(view_of(state, 0))
+    assert theirs.id not in brain.sightings

@@ -16,7 +16,8 @@ the rival's vault, which leaves the most road for the fight before the
 rival reaches its own safe zone.
 
 The brain reruns this every tick the rival is in sight, so a rival that
-turns off its predicted route is followed.
+turns off its predicted route is followed. A rival out of sight can still be
+met from a teammate's recent sighting (find_interception, ticks_since_seen).
 
 Both searches count their nodes for the thinking cost metric.
 """
@@ -114,15 +115,25 @@ def hunter_ticks_to(view, hunter, nodes) -> tuple[dict, int]:
     return ticks, expanded
 
 
-def find_interception(view, hunter, sighting) -> Interception | None:
-    """Where the hunter can meet this rival on its way home, or None if it cannot get there first."""
-    route = predict_route_home(view, sighting)
+def find_interception(view, hunter, sighting, ticks_since_seen: float = 0.0,
+                      route: PredictedRoute | None = None) -> Interception | None:
+    """Where the hunter can meet this rival on its way home, or None if it cannot get there first.
+
+    For a rival a teammate saw some ticks ago (the Hunter's sighting memory),
+    ticks_since_seen moves the rival on along its predicted route, and the
+    route predicted back then can be passed in instead of searching again.
+    """
+    searched_nodes = 0
     if route is None:
-        return None
+        route = predict_route_home(view, sighting)
+        if route is None:
+            return None
+        searched_nodes = route.nodes_expanded
     hunter_ticks, hunter_nodes = hunter_ticks_to(view, hunter, route.path)
-    nodes_expanded = route.nodes_expanded + hunter_nodes
+    nodes_expanded = searched_nodes + hunter_nodes
     zone_centers = safe_zone_centers(view)
-    for node, rival_ticks in zip(route.path, route.arrival_ticks):
+    for node, arrival in zip(route.path, route.arrival_ticks):
+        rival_ticks = arrival - ticks_since_seen     # below 0: it has already passed here
         if node not in hunter_ticks or in_a_safe_zone(view, node, zone_centers):
             continue
         if hunter_ticks[node] <= rival_ticks:

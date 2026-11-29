@@ -3,11 +3,14 @@
 One Ultima is the hunter; the other three are collectors.
 
 The hunter
-* Hunts: for every rival in sight carrying cash it predicts the way
-  home and the meeting point (brains/interception.py), and drives to the
-  one worth most by the expected value check (brains/expected_value.py).
-  A rival with no meeting point can still be chased if the hunter is
-  faster. Once in line of fire it shoots while driving on.
+* Hunts with the whole bank's eyes: every loaded rival any teammate saw in
+  the last MEMORY_TICKS is remembered with its predicted way home. For each
+  one the hunter finds the meeting point (brains/interception.py; a rival
+  out of sight is moved on along its route by the ticks since it was seen)
+  and drives to the one worth most by the expected value check
+  (brains/expected_value.py), never more than MAX_DRIVE_TICKS away. A
+  rival in sight with no meeting point can still be chased if the hunter
+  is faster. Once in line of fire it shoots while driving on.
 * Lost from sight: it keeps driving to the last meeting point for
   LOST_TARGET_TICKS, then gives up (it remembers that one target only, no
   memory of banks).
@@ -41,7 +44,9 @@ from brains.expected_value import attack_check
 from brains.exploration import heading_to
 from brains.fighting import can_shoot, shoot_while, without
 from brains.fill_rates import global_tick
-from brains.interception import find_interception, guessed_speed
+from dataclasses import dataclass
+
+from brains.interception import PredictedRoute, find_interception, guessed_speed, predict_route_home
 from brains.planner import TIME_MARGIN_TICKS, Planner
 from brains.shopping import Shopper
 from engine import rules
@@ -62,6 +67,8 @@ COLLECTOR_MARGIN = 2.0                    # collectors attack only when gain > 2
 # 2 to 3 ticks (step 5.1), so with the 2 tick reload each side gets about 2 shots.
 COLLECTOR_SHOTS = 2
 FIGHT_GAP_TICKS = 20                      # a fight ends after this long without shots (CLAUDE.md, Experiments)
+MEMORY_TICKS = 60                         # how long the bank remembers a loaded rival out of sight
+MAX_DRIVE_TICKS = 40                      # the hunter never drives further than this to a fight (about 1.4 km)
 
 # What one more tier is worth per tick to the hunter, measured in part 4
 # (experiments/hunter_check.py: 45 weeks with the upgrade free from Monday
@@ -72,6 +79,14 @@ FIGHT_GAP_TICKS = 20                      # a fight ends after this long without
 HUNTER_UPGRADE_VALUES = {
     "firepower": (245 / 3000, 0.0, 0.0),
 }
+
+
+@dataclass
+class Sighting:
+    """A loaded rival some teammate saw: the last look at it, and its predicted way home then."""
+    rival: object               # the EnemySighting from the view
+    seen_at: int                # week tick
+    route: PredictedRoute | None
 
 
 class Hunter(Planner):
@@ -87,6 +102,7 @@ class Hunter(Planner):
         self.decisions = []         # the decision log: dicts with day, tick, ultima, text (and the numbers)
         self.last_shot_tick = {}    # (own Ultima id, rival id) -> week tick of our last shot at it
         self.hunter_time = Counter()    # ticks the hunter spent on each job (personality stats)
+        self.sightings = {}         # rival id -> Sighting: the bank's memory of loaded rivals
         self.hunt_nodes = 0         # thinking cost: interception searches (the Hunter's own method)
 
     @property
@@ -96,6 +112,7 @@ class Hunter(Planner):
     # Each tick
 
     def work_orders(self, calm) -> dict:
+        self.remember_sightings(calm)
         hunter = next((u for u in calm.ultimas if u.id == self.hunter_id), None)
         collectors = without(calm, {self.hunter_id})
         orders = super().work_orders(collectors)
@@ -108,6 +125,24 @@ class Hunter(Planner):
         super().start_day(view)
         self.chased = None          # everyone starts the day at home
         self.patrol_spot = None
+        self.sightings.clear()      # rivals went home at day end too
+
+    def remember_sightings(self, view) -> None:
+        """Every teammate's eyes feed the hunter: keep each loaded rival seen in the last MEMORY_TICKS.
+
+        A rival seen again replaces its old memory; one seen empty is forgotten.
+        """
+        now = global_tick(view)
+        for rival in view.enemies:
+            if rival.cargo_label == "empty":
+                self.sightings.pop(rival.id, None)
+                continue
+            route = predict_route_home(view, rival)
+            if route is not None:
+                self.hunt_nodes += route.nodes_expanded
+            self.sightings[rival.id] = Sighting(rival, now, route)
+        for rival_id in [r for r, seen in self.sightings.items() if now - seen.seen_at > MEMORY_TICKS]:
+            del self.sightings[rival_id]
 
     def forget_the_dead(self, view) -> None:
         super().forget_the_dead(view)
@@ -122,8 +157,8 @@ class Hunter(Planner):
             self.chased = None      # fleeing: the hunt is off
             self.hunter_shopper.forget(ultima_id)
 
-    def log(self, view, ultima, how: str, rival, check) -> None:
-        text = f"{ultima.id} {how} {rival.id} ({rival.cargo_label}): {check.reason()}"
+    def log(self, view, ultima, how: str, rival, check, note: str = "") -> None:
+        text = f"{ultima.id} {how} {rival.id} ({rival.cargo_label}{note}): {check.reason()}"
         self.decisions.append({"day": view.day, "tick": view.tick, "ultima": ultima.id, "text": text,
                                "how": how, "target": rival.id, "win_chance": check.duel.win,
                                "gain": check.gain, "cost": check.cost})
@@ -231,12 +266,12 @@ class Hunter(Planner):
     # Choosing a target
 
     def hunt_goal(self, view, hunter) -> int | None:
-        """The intersection to drive to for the best target in sight, or the last one remembered."""
+        """The intersection to drive to for the best target, or the last one remembered."""
         best = self.best_target(view, hunter)
         if best is not None:
-            rival, goal, check, how = best
+            rival, goal, check, how, note = best
             if self.chased is None or self.chased[0] != rival.id:
-                self.log(view, hunter, how, rival, check)
+                self.log(view, hunter, how, rival, check, note)
             self.chased = (rival.id, goal, LOST_TARGET_TICKS)
             return goal
         if self.chased is None:
@@ -249,27 +284,41 @@ class Hunter(Planner):
         return goal
 
     def best_target(self, view, hunter):
-        """(rival, goal, check, how) for the loaded rival in sight worth most, or None."""
+        """(rival, goal, check, how, note) for the remembered loaded rival worth most, or None.
+
+        The memory holds every loaded rival a teammate saw lately, those in
+        sight right now included (seen 0 ticks ago).
+        """
+        now = global_tick(view)
         best, best_value = None, 0.0
-        for rival in view.enemies:
-            if rival.cargo_label == "empty":
-                continue
-            plan = self.plan_attack(view, hunter, rival)
+        for seen in self.sightings.values():
+            ticks_since_seen = now - seen.seen_at
+            plan = self.plan_attack(view, hunter, seen, ticks_since_seen)
             if plan is None:
                 continue
             goal, ticks_to_fight, how = plan
-            check = attack_check(hunter, rival, FIGHT_DISTANCE_GUESS_M, ticks_to_fight)
+            if ticks_to_fight > MAX_DRIVE_TICKS:
+                continue            # too far: never crosses the map for one target
+            check = attack_check(hunter, seen.rival, FIGHT_DISTANCE_GUESS_M, ticks_to_fight)
             value = check.gain - check.cost
             if check.attack and value > best_value:
-                best, best_value = (rival, goal, check, how), value
+                note = f", seen {ticks_since_seen} ticks ago" if ticks_since_seen else ""
+                best, best_value = (seen.rival, goal, check, how, note), value
         return best
 
-    def plan_attack(self, view, hunter, rival):
-        """(goal, ticks until the fight, how) to reach this rival, or None if it cannot be caught."""
-        meeting = find_interception(view, hunter, rival)
-        if meeting is not None:
-            self.hunt_nodes += meeting.nodes_expanded
-            return meeting.node, meeting.hunter_ticks, "intercepts"
+    def plan_attack(self, view, hunter, seen, ticks_since_seen):
+        """(goal, ticks until the fight, how) to reach this rival, or None if it cannot be caught.
+
+        Chasing from behind needs the rival in sight now; a meeting point works from memory too.
+        """
+        if seen.route is not None:
+            meeting = find_interception(view, hunter, seen.rival, ticks_since_seen, seen.route)
+            if meeting is not None:
+                self.hunt_nodes += meeting.nodes_expanded
+                return meeting.node, meeting.hunter_ticks, "intercepts"
+        if ticks_since_seen > 0:
+            return None
+        rival = seen.rival
         catch_ticks = ticks_to_catch(hunter, rival)
         if catch_ticks is None or heading_to(rival) not in view.known_map:
             return None

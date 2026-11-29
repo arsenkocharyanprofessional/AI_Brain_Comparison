@@ -160,3 +160,19 @@ def test_matches_brute_force_on_real_maps(layout_number):
         assert (meeting.node if meeting else None) == expected
         met += meeting is not None
     assert 20 < met < 180       # both outcomes are really tested
+
+
+def test_a_rival_seen_earlier_has_driven_on():
+    # Seen at 1 fifteen ticks ago: it would now reach 5 in 14.5 ticks (hunter 17.1) and
+    # 6 in 21.9 (hunter 22.9), so the first crossing the hunter wins is 7 (29.2 against 28.6).
+    meeting = find_interception(scene_view(), hunter_at(20), rival_at(1), ticks_since_seen=15)
+    assert meeting.node == 7
+    assert meeting.rival_ticks == pytest.approx(1200 / HEAVY_SPEED - 15)
+
+
+def test_a_known_route_is_not_searched_again():
+    route = predict_route_home(scene_view(), rival_at(1))
+    meeting = find_interception(scene_view(), hunter_at(20), rival_at(1), route=route)
+    assert meeting.node == 5
+    searched_again = find_interception(scene_view(), hunter_at(20), rival_at(1))
+    assert searched_again.nodes_expanded == route.nodes_expanded + meeting.nodes_expanded
