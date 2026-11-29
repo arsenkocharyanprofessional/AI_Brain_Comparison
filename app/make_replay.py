@@ -16,12 +16,13 @@ from brains.attacker import Attacker
 from brains.greedy import Greedy
 from brains.hunter import Hunter
 from brains.planner import Planner
+from brains.tactician import Tactician
 from engine import rules
 from engine.replay import Recorder
 from engine.runner import play_game
 from engine.state import create_state_from_file
 
-BRAINS = {"Planner": Planner, "Greedy": Greedy, "Hunter": Hunter, "Attacker": Attacker}  # Attacker: test brain only
+BRAINS = {"Planner": Planner, "Greedy": Greedy, "Hunter": Hunter, "Tactician": Tactician, "Attacker": Attacker}  # Attacker: test brain only
 LAYOUT_NUMBERS = range(1, 31)  # the 30 saved layouts in data/layouts
 REPLAYS_DIR = Path(__file__).resolve().parent.parent / "data" / "replays"
 
