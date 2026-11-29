@@ -31,7 +31,7 @@ GUIDE_SCALE = 0.998
 @dataclass(frozen=True)
 class Route:
     path: tuple[int, ...]     # intersections from start to goal, both included
-    length_m: float
+    length_m: float           # meters (the total cost, when a brain passes its own street_cost)
 
 
 @dataclass(frozen=True)
@@ -57,8 +57,12 @@ def require_on_map(graph, start: int) -> None:
         raise ValueError(f"Route search must start on the known map; {start} is not on it")
 
 
-def search(graph, start: int, is_goal, guide) -> SearchResult:
-    """Best first search shared by astar and nearest_match."""
+def search(graph, start: int, is_goal, guide, street_cost=street_length) -> SearchResult:
+    """Best first search shared by astar and nearest_match.
+
+    street_cost(graph, start, end): what driving one street costs, its length
+    unless a brain adds more (never less, so the guide stays a lower bound).
+    """
     require_on_map(graph, start)
     best_known = {start: 0.0}       # shortest drive found so far to each intersection
     came_from = {}
@@ -81,7 +85,7 @@ def search(graph, start: int, is_goal, guide) -> SearchResult:
         for neighbor in graph.successors(node):
             if neighbor in done:
                 continue
-            drive = best_known[node] + street_length(graph, node, neighbor)
+            drive = best_known[node] + street_cost(graph, node, neighbor)
             if drive < best_known.get(neighbor, float("inf")):
                 best_known[neighbor] = drive
                 came_from[neighbor] = node
@@ -91,7 +95,8 @@ def search(graph, start: int, is_goal, guide) -> SearchResult:
     return SearchResult(None, expanded)
 
 
-def astar(graph, start: int, goal: int) -> SearchResult:
+def astar(graph, start: int, goal: int, street_cost=street_length) -> SearchResult:
+    """Cheapest route from start to goal; with street_cost left as is, the shortest."""
     require_on_map(graph, start)
     if goal not in graph:
         return SearchResult(None, 0)  # for example a rival vault not seen yet
@@ -100,7 +105,7 @@ def astar(graph, start: int, goal: int) -> SearchResult:
     def guide(node: int) -> float:
         return GUIDE_SCALE * distance(node_xy(graph, node), goal_xy)
 
-    return search(graph, start, lambda node: node == goal, guide)
+    return search(graph, start, lambda node: node == goal, guide, street_cost)
 
 
 def nearest_match(graph, start: int, is_match) -> SearchResult:
