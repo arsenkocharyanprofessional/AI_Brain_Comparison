@@ -56,6 +56,7 @@ QUIET_START_TICKS = rules.TICKS_PER_DAY
 
 class Strategist(Planner):
     name = "Strategist"
+    route_danger_weight = ROUTE_DANGER_WEIGHT     # 0 turns safer routes off (measuring only)
 
     def __init__(self):
         super().__init__()
@@ -197,7 +198,7 @@ class Strategist(Planner):
         end_xy = node_xy(graph, end)
         near = [danger for xy, danger in self.dangers if distance(xy, end_xy) <= DANGER_RADIUS_M]
         danger = max(near, default=0.0)
-        return street_length(graph, start, end) * (1 + ROUTE_DANGER_WEIGHT * danger)
+        return street_length(graph, start, end) * (1 + self.route_danger_weight * danger)
 
     # Reactive buying
 
