@@ -32,10 +32,14 @@ def week_ticks_left(view) -> int:
 
 
 class Shopper:
-    def __init__(self, driver, value_per_tick: dict):
-        """value_per_tick: upgrade name -> worth per tick for one Ultima, per tier (tier 1 first)."""
+    def __init__(self, driver, value_per_tick: dict, log=None):
+        """value_per_tick: upgrade name -> worth per tick for one Ultima, per tier (tier 1 first).
+
+        log: the brain's DecisionLog (brains/decision_log.py), or None to log nothing.
+        """
         self.driver = driver
         self.value_per_tick = value_per_tick
+        self.log = log
         self.going_to = {}          # Ultima id -> shop it drives to
         self.search_nodes = 0       # thinking cost: route searches to shops
 
@@ -70,9 +74,16 @@ class Shopper:
         detour_ticks = 2 * meters / ultima.top_speed     # there and back
         if detour_ticks >= view.ticks_left:
             return
-        if self.best_upgrade(view, ultima, cash, detour_ticks) is not None:
+        upgrade = self.best_upgrade(view, ultima, cash, detour_ticks)
+        if upgrade is not None:
             self.going_to[ultima.id] = shop
             orders[ultima.id] = self.driver.move_to(view, ultima, shop)
+            if self.log is not None:
+                tier = ultima.upgrades.get(upgrade, 0) + 1
+                self.log.record(view, ultima.id, "drives to a shop",
+                                f"{upgrade} tier {tier} is worth about {self.gain(view, ultima, upgrade):.0f} "
+                                f"before Friday, more than its price {next_price(ultima, upgrade)} "
+                                f"plus {detour_ticks:.0f} ticks of driving")
 
     def nearest_shop(self, view):
         """The known shop with the shortest drive from the vault, and that drive in meters."""
@@ -87,13 +98,16 @@ class Shopper:
     def best_upgrade(self, view, ultima, cash: float, detour_ticks: float) -> str | None:
         """The affordable upgrade whose gain before Friday beats price plus detour by the most."""
         best, best_margin = None, 0.0
-        for upgrade, values in self.value_per_tick.items():
+        for upgrade in self.value_per_tick:
             price = next_price(ultima, upgrade)
             if price is None or not can_afford(cash, price):
                 continue
-            tier = ultima.upgrades.get(upgrade, 0)
-            gain = values[tier] * week_ticks_left(view)
-            margin = gain - price - detour_ticks * INCOME_PER_ULTIMA_TICK
+            margin = self.gain(view, ultima, upgrade) - price - detour_ticks * INCOME_PER_ULTIMA_TICK
             if margin > best_margin:
                 best, best_margin = upgrade, margin
         return best
+
+    def gain(self, view, ultima, upgrade: str) -> float:
+        """What the next tier of this upgrade brings one Ultima before Friday."""
+        tier = ultima.upgrades.get(upgrade, 0)
+        return self.value_per_tick[upgrade][tier] * week_ticks_left(view)

@@ -93,7 +93,7 @@ class Hunter(Planner):
 
     def __init__(self):
         super().__init__()
-        self.hunter_shopper = Shopper(self.driver, HUNTER_UPGRADE_VALUES)
+        self.hunter_shopper = Shopper(self.driver, HUNTER_UPGRADE_VALUES, self.everyday_log)
         self.chased = None          # (rival id, goal intersection, ticks left once out of sight)
         self.patrol_index = 0       # which rival vault it waits at
         self.patrol_waited = 0      # ticks waited at the current patrol spot
@@ -227,7 +227,9 @@ class Hunter(Planner):
 
     def hunter_move(self, view, hunter):
         """Where the hunter drives this tick (or None to wait)."""
-        if self.must_go_home(view, hunter):
+        why_home = self.why_go_home(view, hunter)
+        if why_home is not None:
+            self.everyday_log.record(view, hunter.id, "drives home", why_home)
             self.chased = None
             self.hunter_time["going home"] += 1
             return self.go_home(view, hunter)
@@ -240,17 +242,22 @@ class Hunter(Planner):
             return None             # at the meeting point: it comes this way
         return self.driver.move_to(view, hunter, goal)
 
-    def must_go_home(self, view, hunter) -> bool:
-        if hunter.cargo >= GO_HOME_CARGO or hunter.ammo < RELOAD_BELOW_AMMO:
-            return True
+    def why_go_home(self, view, hunter) -> str | None:
+        """The reason the hunter must drive home now, or None if it may keep hunting."""
+        if hunter.cargo >= GO_HOME_CARGO:
+            return f"it carries {hunter.cargo:.0f} loot, heavy enough to take home"
+        if hunter.ammo < RELOAD_BELOW_AMMO:
+            return f"only {hunter.ammo} shots left, it reloads at the vault"
         if hunter.cargo == 0:
-            return False            # an empty hunter loses nothing at day end
+            return None             # an empty hunter loses nothing at day end
         result = astar(view.known_map, heading_to(hunter), view.vault_node)
         self.measure_nodes += result.nodes_expanded
         if result.route is None:
-            return True
+            return "no known road home from here"
         speed = speed_with_cargo(hunter.cargo, hunter.cargo_capacity, hunter.top_speed)
-        return result.route.length_m / speed + TIME_MARGIN_TICKS >= view.ticks_left
+        if result.route.length_m / speed + TIME_MARGIN_TICKS >= view.ticks_left:
+            return f"the day is ending and it carries {hunter.cargo:.0f} loot"
+        return None
 
     # Choosing a target
 
@@ -323,6 +330,9 @@ class Hunter(Planner):
             if not spots:
                 return self.go_home(view, hunter)
             self.patrol_spot = spots[self.patrol_index % len(spots)]
+        self.everyday_log.record(view, hunter.id, "waits near a rival vault",
+                                 f"nothing to hunt; it moves on after {PATROL_WAIT_TICKS} ticks there",
+                                 about=self.patrol_spot)
         if standing_at(hunter, self.patrol_spot):
             self.patrol_waited += 1
             if self.patrol_waited >= PATROL_WAIT_TICKS:

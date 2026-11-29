@@ -9,6 +9,8 @@ A replay holds:
           upgrades). HP 0 means dead: it stays at the spot where it died
           until it respawns.
   events  the full event log
+  decisions  what the brains decided and why (brains/decision_log.py),
+          oldest first: day, tick, Ultima, how (a short label) and text
 
 Positions are stored as latitude and longitude (6 decimals, about 0.1 m) so
 the map in the browser can use them directly. Files are gzip compressed JSON.
@@ -79,8 +81,9 @@ class Recorder:
             self.meta = game_meta(state, names)
         self.frames.append(frame(state))
 
-    def save(self, state: GameState, path: Path) -> None:
-        replay = {"meta": self.meta, "frames": self.frames, "events": state.events}
+    def save(self, state: GameState, path: Path, decisions: list = ()) -> None:
+        replay = {"meta": self.meta, "frames": self.frames, "events": state.events,
+                  "decisions": list(decisions)}
         # No time stamp or file name inside the file, so the same game always
         # gives a byte for byte identical file.
         with open(path, "wb") as out:

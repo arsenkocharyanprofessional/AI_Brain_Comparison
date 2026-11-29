@@ -16,3 +16,7 @@ class Brain:
 
     def decide(self, view: BankView) -> dict:
         raise NotImplementedError
+
+    def decision_log(self) -> list:
+        """Every decision with its reason, oldest first, for the replay viewer (brains/decision_log.py)."""
+        return []

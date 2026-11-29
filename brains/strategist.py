@@ -60,7 +60,7 @@ class Strategist(Planner):
         super().__init__()
         self.danger = DangerMap(self.bank_danger, ROUTE_DANGER_WEIGHT)   # weight 0: no safer routes
         self.driver.street_cost = self.danger.street_cost   # the fight rule and the shopper drive with it too
-        self.shopper = Shopper(self.driver, {**UPGRADE_VALUES, "armor": (0.0, 0.0, 0.0)})
+        self.shopper = Shopper(self.driver, {**UPGRADE_VALUES, "armor": (0.0, 0.0, 0.0)}, self.everyday_log)
         self.beliefs = RivalBeliefs()
         self.last_shots = {}        # own Ultima id -> rival it shot at last tick (for the beliefs)
         self.chases = {}            # own Ultima id -> (rival id, ticks of chase left)

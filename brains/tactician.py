@@ -90,7 +90,7 @@ class Tactician(Planner):
 
     def __init__(self):
         super().__init__()
-        self.shopper = Shopper(self.driver, TACTICIAN_UPGRADE_VALUES)
+        self.shopper = Shopper(self.driver, TACTICIAN_UPGRADE_VALUES, self.everyday_log)
 
     def make_fight_rule(self) -> FightRule:
         return TacticsRule(self.driver)
@@ -321,11 +321,11 @@ class TacticsRule(FightRule):
 
     def log(self, view, fight, ours, plan) -> None:
         options = ", ".join(f"{'/'.join(joint)} {value:+.0f}" for joint, value in plan.option_values.items())
-        chosen = ", ".join(f"{u.id} {plan.moves.get(u.id, 'hold')}" for u in ours)
+        chosen = " and ".join(f"{u.id} {plan.moves.get(u.id, 'hold')}" for u in ours)
         self.decisions.append({
-            "day": view.day, "tick": view.tick, "ultima": ours[0].id, "rival": fight.rival,
+            "day": view.day, "tick": view.tick, "ultima": ours[0].id, "how": "fights", "rival": fight.rival,
             "moves": dict(plan.moves), "value": plan.value, "depth": plan.depth, "nodes": plan.nodes,
-            "text": (f"fighting {fight.rival}: {chosen} (expected cash of each option: {options}; "
+            "text": (f"{ours[0].id} fights {fight.rival}: {chosen} (expected cash of each option: {options}; "
                      f"{plan.depth} ticks ahead)"),
         })
 

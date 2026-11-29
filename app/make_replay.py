@@ -42,8 +42,18 @@ def make_replay(layout: int, brain_names: list[str], replays_dir: Path = REPLAYS
     play_game(state, brains, recorder)
     replays_dir.mkdir(parents=True, exist_ok=True)
     path = replays_dir / replay_file_name(layout, brain_names)
-    recorder.save(state, path)
+    recorder.save(state, path, replay_decisions(brains))
     return path
+
+
+def replay_decisions(brains) -> list:
+    """Every bank's decisions, oldest first, with only what the viewer shows."""
+    entries = []
+    for brain in brains:
+        for decision in brain.decision_log():
+            entries.append({"day": decision["day"], "tick": decision["tick"], "ultima": decision["ultima"],
+                            "how": decision["how"], "text": decision["text"]})
+    return sorted(entries, key=lambda entry: (entry["day"], entry["tick"]))
 
 
 def main() -> None:

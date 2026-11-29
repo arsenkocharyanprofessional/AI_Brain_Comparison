@@ -158,8 +158,13 @@ class Convoy(Planner):
         elif courier.id not in self.trips and courier.cargo > 0:
             # Teammates' cash with no trip of its own: the Planner would send it exploring with it.
             self.stop_work(courier.id)
+            self.everyday_log.record(calm, courier.id, "drives home",
+                                     f"it carries {courier.cargo:.0f} of its teammates' cash and has no trip")
             orders[courier.id] = self.drive_or_wait(calm, courier, calm.vault_node)
         elif self.courier_is_idle(courier):
+            self.everyday_log.record(calm, courier.id, "waits among its ATMs",
+                                     "the courier has no trip; from the middle of the known own ATMs "
+                                     "it reaches collectors sooner")
             orders[courier.id] = self.drive_or_wait(calm, courier, self.wait_spot_for(calm))
         return orders
 
@@ -188,9 +193,9 @@ class Convoy(Planner):
         self.meeting = Meeting(giver.id, plan.point.node, now + plan.point.ticks)
         self.stats["meetings"] += 1
         self.log(view, giver, "meets the courier",
-                 f"at {plan.point.node} in {plan.point.ticks:.0f} ticks instead of {plan.home:.0f} ticks home: "
+                 f"in {plan.point.ticks:.0f} ticks instead of {plan.home:.0f} ticks home: "
                  f"free {plan.saved:.0f} ticks sooner, the courier's detour {plan.detour:.0f} ticks",
-                 cash=giver.cargo, saved=plan.saved, detour=plan.detour)
+                 cash=giver.cargo, saved=plan.saved, detour=plan.detour, node=plan.point.node)
 
     def plan_meeting(self, view, giver, courier):
         """The MeetingPlan if a meeting is worth it, else None."""
