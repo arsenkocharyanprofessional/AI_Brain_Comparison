@@ -24,8 +24,9 @@ The default fight rule (shoot back, flee at 40 HP) still comes first for
 every Ultima. Every attack decision is logged with its table.
 """
 
-from brains.astar import astar, street_length
+from brains.astar import astar
 from brains.beliefs import RivalBeliefs
+from brains.danger import DangerMap
 from brains.exploration import heading_to
 from brains.expected_value import expected_loot
 from brains.fighting import can_shoot
@@ -35,12 +36,10 @@ from brains.planner import TIME_MARGIN_TICKS, UPGRADE_VALUES, Planner
 from brains.shopping import INCOME_PER_ULTIMA_TICK, Shopper
 from engine import rules
 from engine.actions import Collect, Shoot
-from engine.geometry import distance, node_xy
+from engine.geometry import distance
 from engine.movement import speed_with_cargo
 
 CHASE_TICKS = 10              # Arsen's short chase; also how long the table's fights last
-DANGER_MEMORY_TICKS = 60      # how long a sighting keeps streets dangerous
-DANGER_RADIUS_M = rules.VISION_M
 # First guess, measured in part 3: a street next to a bank that always
 # attacks and is as strong as us costs 3 times its length.
 ROUTE_DANGER_WEIGHT = 2.0
@@ -56,17 +55,15 @@ QUIET_START_TICKS = rules.TICKS_PER_DAY
 
 class Strategist(Planner):
     name = "Strategist"
-    route_danger_weight = ROUTE_DANGER_WEIGHT     # 0 turns safer routes off (measuring only)
 
     def __init__(self):
         super().__init__()
-        self.driver.street_cost = self.street_cost   # the fight rule and the shopper drive with it too
+        self.danger = DangerMap(self.bank_danger, ROUTE_DANGER_WEIGHT)   # weight 0: no safer routes
+        self.driver.street_cost = self.danger.street_cost   # the fight rule and the shopper drive with it too
         self.shopper = Shopper(self.driver, {**UPGRADE_VALUES, "armor": (0.0, 0.0, 0.0)})
         self.beliefs = RivalBeliefs()
         self.last_shots = {}        # own Ultima id -> rival it shot at last tick (for the beliefs)
         self.chases = {}            # own Ultima id -> (rival id, ticks of chase left)
-        self.danger_spots = {}      # rival id -> (where it was seen, week tick, its bank)
-        self.dangers = []           # (where, danger 0 to 1) for the route search, from danger_spots
         self.decisions = []         # the decision log: dicts with day, tick, ultima, text (and the numbers)
         self.strategy_nodes = 0     # thinking cost: fight states in the payoff tables
         self.chase_ticks = 0        # personality stats: ticks spent following a rival
@@ -75,7 +72,7 @@ class Strategist(Planner):
 
     def decide(self, view) -> dict:
         self.beliefs.observe(view, self.last_shots)
-        self.remember_danger(view)
+        self.danger.remember(view)
         self.update_armor_value(view)
         orders = super().decide(view)
         self.last_shots = {ultima_id: order.target for ultima_id, order in orders.items()
@@ -96,8 +93,7 @@ class Strategist(Planner):
     def start_day(self, view) -> None:
         super().start_day(view)
         self.chases.clear()         # everyone starts the day at home
-        self.danger_spots.clear()
-        self.dangers = []
+        self.danger.clear()
 
     def forget_the_dead(self, view) -> None:
         super().forget_the_dead(view)
@@ -181,24 +177,9 @@ class Strategist(Planner):
 
     # Safer routes
 
-    def remember_danger(self, view) -> None:
-        now = global_tick(view)
-        for enemy in view.enemies:
-            self.danger_spots[enemy.id] = (enemy.xy, now, enemy.bank)
-        for rival_id in [r for r, (_, seen, _) in self.danger_spots.items() if now - seen > DANGER_MEMORY_TICKS]:
-            del self.danger_spots[rival_id]
-        self.dangers = [(xy, self.bank_danger(bank)) for xy, _, bank in self.danger_spots.values()]
-
     def bank_danger(self, bank: int) -> float:
         """0 to 1: the chance it attacks, weighted by how strong it is (strength 50 percent: as is)."""
         return min(1.0, self.beliefs.aggression(bank) * 2 * self.beliefs.strength(bank))
-
-    def street_cost(self, graph, start: int, end: int) -> float:
-        """Route search cost: the street's length, raised when it leads near a dangerous sighting."""
-        end_xy = node_xy(graph, end)
-        near = [danger for xy, danger in self.dangers if distance(xy, end_xy) <= DANGER_RADIUS_M]
-        danger = max(near, default=0.0)
-        return street_length(graph, start, end) * (1 + self.route_danger_weight * danger)
 
     # Reactive buying
 

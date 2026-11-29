@@ -41,7 +41,7 @@ def make_brain(variant, state, seat):
         return Planner()
     brain = Strategist()
     if variant == "no_routes":
-        brain.route_danger_weight = 0.0
+        brain.danger.weight = 0.0
     if variant == "free_armor":
         for ultima in state.banks[seat].ultimas:
             ultima.upgrades["armor"] = 1

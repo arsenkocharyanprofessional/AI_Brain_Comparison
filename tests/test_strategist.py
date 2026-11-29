@@ -8,7 +8,8 @@ from brains.astar import street_length
 from brains.attacker import Attacker
 from brains.hunter import Hunter
 from brains.planner import Planner
-from brains.strategist import (CHASE_TICKS, DANGER_RADIUS_M, ROUTE_DANGER_WEIGHT, Strategist)
+from brains.danger import DANGER_RADIUS_M
+from brains.strategist import CHASE_TICKS, ROUTE_DANGER_WEIGHT, Strategist
 from brains.tactician import Tactician
 from engine import rules
 from engine.actions import Collect, Shoot
@@ -81,18 +82,18 @@ def test_streets_near_a_dangerous_sighting_cost_more():
     start, end = next(iter(graph.edges()))
     brain = Strategist()
     length = street_length(graph, start, end)
-    assert brain.street_cost(graph, start, end) == pytest.approx(length)
+    assert brain.danger.street_cost(graph, start, end) == pytest.approx(length)
     brain.beliefs.counts[2] = {"attacked": 3, "peaceful": 1, "their_kills": 0, "our_kills": 0}
-    brain.danger_spots["B2-U0"] = (node_xy(graph, end), 0, 2)
+    brain.danger.spots["B2-U0"] = (node_xy(graph, end), 0, 2)
     view = SimpleNamespace(day=1, tick=0, enemies=())
-    brain.remember_danger(view)
+    brain.danger.remember(view)
     danger = brain.bank_danger(2)               # aggression 4 / 6, strength 50 percent
     assert danger == pytest.approx(4 / 6)
-    assert brain.street_cost(graph, start, end) == pytest.approx(length * (1 + ROUTE_DANGER_WEIGHT * danger))
+    assert brain.danger.street_cost(graph, start, end) == pytest.approx(length * (1 + ROUTE_DANGER_WEIGHT * danger))
     far = (node_xy(graph, end)[0] + DANGER_RADIUS_M + 1, node_xy(graph, end)[1])
-    brain.danger_spots["B2-U0"] = (far, 0, 2)
-    brain.remember_danger(view)
-    assert brain.street_cost(graph, start, end) == pytest.approx(length)
+    brain.danger.spots["B2-U0"] = (far, 0, 2)
+    brain.danger.remember(view)
+    assert brain.danger.street_cost(graph, start, end) == pytest.approx(length)
 
 
 def test_armor_is_worth_more_the_more_the_bank_is_attacked():
