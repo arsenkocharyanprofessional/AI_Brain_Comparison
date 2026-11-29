@@ -4,8 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from brains.expected_value import duel_odds
+from brains.expected_value import duel_odds, hits_needed
 from brains.payoffs import PayoffTable, ShortFight, corrected_for_strength, payoff_table, short_fight
+from brains.strategist import CHASE_TICKS
 from engine import rules
 from engine.actions import Shoot
 from engine.game import play_tick
@@ -14,9 +15,15 @@ from tests.test_expected_value import duel_at
 from tests.test_shooting import restart
 
 
-def fight(our_first=0, their_first=1, ticks=10, our_needed=4, their_needed=4, hit=0.65, our_ammo=12):
+ONE_HIT = rules.FIREPOWER - rules.ARMOR                              # 15 damage
+FULL_HP_HITS = hits_needed(rules.MAX_HP, rules.FIREPOWER, rules.ARMOR)  # seven hits
+HIT_AT_25_M = hit_chance(25)
+
+
+def fight(our_first=0, their_first=1, ticks=CHASE_TICKS, our_needed=FULL_HP_HITS, their_needed=FULL_HP_HITS,
+          hit=HIT_AT_25_M, our_ammo=12):
     result, _ = short_fight(our_needed, their_needed, hit, our_first, their_first, ticks,
-                            our_ammo, rules.MAX_AMMO, their_damage=30)
+                            our_ammo, rules.MAX_AMMO, their_damage=ONE_HIT)
     return result
 
 
@@ -30,9 +37,9 @@ def test_one_shot_each_by_hand():
 def test_a_long_fight_with_us_first_is_the_hunters_duel():
     # With time for every shot, "we shoot first, it shoots back a tick later" is duel_odds.
     for hit in (0.9, 0.65, 0.45):
-        for our_needed, their_needed in ((4, 4), (2, 4), (4, 2)):
+        for our_needed, their_needed in ((7, 7), (4, 4), (2, 4), (4, 2)):
             long_fight = fight(ticks=60, our_needed=our_needed, their_needed=their_needed, hit=hit)
-            duel = duel_odds(our_needed, their_needed, hit, hit, 12, 12, their_damage=30)
+            duel = duel_odds(our_needed, their_needed, hit, hit, 12, 12, their_damage=ONE_HIT)
             assert long_fight.both_die == 0
             assert (long_fight.win, long_fight.lose) == pytest.approx((duel.win, duel.lose))
             assert long_fight.our_shots == pytest.approx(duel.our_shots)
@@ -41,13 +48,14 @@ def test_a_long_fight_with_us_first_is_the_hunters_duel():
 
 def test_shooting_first_helps_and_the_chase_length_matters():
     first, together, second = fight(0, 1), fight(0, 0), fight(1, 0)
-    assert first.win > together.win > second.win
+    assert first.win > together.win
+    assert together.win == pytest.approx(second.win)    # see test_shooting_in_the_same_tick_gives_no_first_shot_edge
     assert together.win == pytest.approx(together.lose)            # a fair start is even
     assert first.win == pytest.approx(second.lose)                  # the same fight seen from the other side
-    assert fight(ticks=4).win < fight(ticks=10).win                 # fewer shots: more fights undecided
+    assert fight(ticks=16).win < fight(ticks=CHASE_TICKS).win       # fewer shots: more fights undecided
 
 
-def engine_short_fights(gap_m, our_first, their_first, ticks=10, games=600):
+def engine_short_fights(gap_m, our_first, their_first, ticks=CHASE_TICKS, games=600):
     """Both stand still and shoot whenever they can from their first tick, for `ticks` ticks."""
     state, ours, theirs = duel_at(gap_m)
     won = died = both = 0
@@ -57,9 +65,9 @@ def engine_short_fights(gap_m, our_first, their_first, ticks=10, games=600):
             if ours.hp == 0 or theirs.hp == 0:
                 break
             orders = {}
-            if tick >= our_first and ours.reload_left == 0:
+            if tick >= our_first and ours.reload_left == 0 and ours.ammo > 0:
                 orders[ours.id] = Shoot(theirs.id)
-            if tick >= their_first and theirs.reload_left == 0:
+            if tick >= their_first and theirs.reload_left == 0 and theirs.ammo > 0:
                 orders[theirs.id] = Shoot(ours.id)
             play_tick(state, orders)
         both += ours.hp == 0 and theirs.hp == 0
@@ -68,7 +76,7 @@ def engine_short_fights(gap_m, our_first, their_first, ticks=10, games=600):
     return won / games, died / games, both / games
 
 
-@pytest.mark.parametrize("gap_m", [5, 25, 45])
+@pytest.mark.parametrize("gap_m", [5, 25, 45, 65])
 @pytest.mark.parametrize("our_first, their_first", [(0, 1), (0, 0), (1, 0)])
 def test_short_fights_match_the_engine(gap_m, our_first, their_first):
     model = fight(our_first, their_first, hit=hit_chance(gap_m))
@@ -91,7 +99,7 @@ def test_strength_moves_the_odds_and_keeps_the_rest():
 def table(aggression, loot, own_loss=40.0, hp=100):
     ours = SimpleNamespace(hp=hp, ammo=12, firepower=rules.FIREPOWER, armor=rules.ARMOR)
     rival = SimpleNamespace(hp=100)
-    result, nodes = payoff_table(ours, rival, 25, 10, aggression, 0.5, loot, own_loss)
+    result, nodes = payoff_table(ours, rival, 25, CHASE_TICKS, aggression, 0.5, loot, own_loss)
     assert nodes > 0
     return result
 
@@ -116,7 +124,7 @@ def test_shooting_in_the_same_tick_gives_no_first_shot_edge():
     # We win only if our last needed hit comes before theirs, in a tick of
     # our own or together with theirs we both die. So starting together is
     # the same for our win and death chances as letting them shoot first.
-    for gap_m in (5, 25, 45):
+    for gap_m in (5, 25, 45, 65):
         together, second = fight(0, 0, hit=hit_chance(gap_m)), fight(1, 0, hit=hit_chance(gap_m))
         assert together.win == pytest.approx(second.win)
         assert together.lose + together.both_die == pytest.approx(second.lose)

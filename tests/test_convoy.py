@@ -1,5 +1,7 @@
 """Convoy part 2 check: the working courier and its meetings."""
 
+import math
+
 import pytest
 
 from brains.convoy import MIN_GAIN_TICKS, MIN_MEETING_CASH, Convoy, MeetingPlan
@@ -11,7 +13,7 @@ from engine.actions import Move
 from engine.game import play_tick
 from engine.geometry import distance, node_xy
 from engine.runner import play_game
-from engine.shooting import hit_chance
+from engine.shooting import damage, hit_chance
 from engine.state import create_state_from_file
 from engine.vision import learn
 from tests.test_fighting import view_of
@@ -87,8 +89,10 @@ def test_ticks_to_live_come_from_the_rules():
     view = view_of(state, 0)
     own_victim = next(u for u in view.ultimas if u.id == victim.id)
     rival = next(e for e in view.enemies if e.id in own_victim.shot_by)
-    # 4 hits at 30 damage, one shooter about 25 m away
-    expected = rules.RELOAD_TICKS * 4 / hit_chance(distance(own_victim.xy, rival.xy))
+    # 7 hits at 15 damage, one shooter about 25 m away
+    hits = math.ceil(own_victim.hp / damage(rules.FIREPOWER, own_victim.armor))
+    assert hits == 7
+    expected = rules.RELOAD_TICKS * hits / hit_chance(distance(own_victim.xy, rival.xy))
     assert Convoy().ticks_to_live(view, own_victim) == pytest.approx(expected)
 
 

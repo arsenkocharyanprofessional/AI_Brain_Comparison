@@ -1,7 +1,7 @@
 """Line of fire: when one Ultima may shoot another (CLAUDE.md, Shooting).
 
 A shot is allowed only along streets:
-* the road path between the two Ultimas is at most SHOT_RANGE_M (50 m),
+* the road path between the two Ultimas is at most SHOT_RANGE_M (75 m),
   over any number of streets,
 * the straight line between them is at least LINE_OF_FIRE_STRAIGHTNESS
   (0.95) of that road path, so corners and curved streets block the shot,

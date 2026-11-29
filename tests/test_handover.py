@@ -76,7 +76,7 @@ def shot_in_the_handover_tick(victim_is_giver):
         state, giver, receiver, street = teammates(25)
         state.shot_seed = seed
         victim = giver if victim_is_giver else receiver
-        victim.hp = 30                               # one hit kills
+        victim.hp = rules.FIREPOWER - rules.ARMOR      # one hit kills
         rival = on_street(1, street, victim.progress_m + 5)
         state.banks[1].ultimas[0] = rival
         play_tick(state, {giver.id: Handover(receiver.id), rival.id: Shoot(victim.id)})

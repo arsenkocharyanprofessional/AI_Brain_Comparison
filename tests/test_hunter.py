@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from brains.hunter import (GO_HOME_CARGO, PATROL_BAND_M, PATROL_DISTANCE_M, Hunter, patrol_spots,
-                           ticks_to_catch)
+from brains.hunter import (FIGHT_DISTANCE_GUESS_M, GO_HOME_CARGO, PATROL_BAND_M, PATROL_DISTANCE_M, Hunter,
+                           patrol_spots, ticks_to_catch)
 from brains.interception import CARGO_GUESS, guessed_speed
 from brains.planner import Planner
 from engine import rules
@@ -54,13 +54,13 @@ def test_a_collector_lets_the_same_chance_go():
 def test_a_collector_takes_a_very_good_chance():
     # A wounded heavy rival 25 m away: two hits kill it, which the 2 shots of a drive past can do.
     state, ours, theirs = meeting(25, 0, their_cargo=450)
-    theirs.hp = 40
+    theirs.hp = 2 * (rules.FIREPOWER - rules.ARMOR)          # 30 HP at 15 damage
     order = order_for(state, ours)
     assert isinstance(order, Shoot) and order.target == theirs.id
 
 
 def test_a_collector_does_not_attack_a_healthy_rival_it_cannot_finish():
-    # Full HP needs 4 hits; a collector that does not chase gets about 2 shots.
+    # Full HP needs 7 hits; a collector that does not chase gets about 2 shots.
     state, ours, theirs = meeting(25, 0, their_cargo=450)
     assert not isinstance(order_for(state, ours), Shoot)
     state, hunter, theirs = meeting(25, HUNTER, their_cargo=450)
@@ -93,8 +93,8 @@ def test_catching_up_from_behind():
     hunter = SimpleNamespace(xy=(0.0, 0.0), cargo=0.0, cargo_capacity=rules.CARGO_CAPACITY,
                              top_speed=rules.SPEED_M_PER_TICK)
     heavy = SimpleNamespace(xy=(125.0, 0.0), cargo_label="heavy")
-    # 100 m to close at 35 minus 27.1 m per tick.
-    expected = 100 / (rules.SPEED_M_PER_TICK - guessed_speed(heavy))
+    # 125 m minus the fight distance (37.5 m) to close at 35 minus 27.1 m per tick.
+    expected = (125 - FIGHT_DISTANCE_GUESS_M) / (rules.SPEED_M_PER_TICK - guessed_speed(heavy))
     assert ticks_to_catch(hunter, heavy) == pytest.approx(expected)
     assert ticks_to_catch(hunter, SimpleNamespace(xy=(20.0, 0.0), cargo_label="light")) == 0
     hunter.cargo = rules.CARGO_CAPACITY       # full: slower than a light rival

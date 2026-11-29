@@ -6,7 +6,7 @@ do, and the nearest teammate comes to help.
 
 A fight
 * starts when a rival shoots at an own Ultima, and lasts while that rival
-  is in sight and within range (50 m, straight line) of an own Ultima
+  is in sight and within range (75 m, straight line) of an own Ultima
   outside its vault's safe zone. Beyond that the search would say the
   fight is over too.
 * Fighters: the own Ultimas within range of the rival (at most 2, the one
@@ -63,7 +63,7 @@ from engine.movement import speed_with_cargo
 HELP_MAX_TICKS = 20           # a teammate further away than this does not come to help
 MAX_FIGHTERS_A_SIDE = 2
 HOLD_BAND_M = 3               # a rival that moved less than this towards or away from us held
-# What one more tier is worth per tick for one Ultima, measured in part 3
+# What one more tier is worth per tick for one Ultima, measured in part 3 with the Gate B fights
 # (experiments/tactician_check.py, 45 weeks against the Hunter, every Ultima
 # given the tier from Monday): armor tier 1 +236 a week for the bank, so
 # about 59 per Ultima (it keeps the Hunter's firepower tier 1 at 4 hits to

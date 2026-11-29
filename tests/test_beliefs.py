@@ -18,7 +18,7 @@ OURS, THEIRS = "B0-U0", "B2-U1"
 
 def own(targets=(), shot_by=(), dead=False, name=OURS):
     return SimpleNamespace(id=name, targets=tuple(targets), shot_by=tuple(shot_by),
-                           respawn_left=40 if dead else 0, xy=(0.0, 0.0))
+                           respawn_left=40 if dead else 0, xy=(0.0, 0.0), top_speed=35.0)
 
 
 def rival(name=THEIRS):

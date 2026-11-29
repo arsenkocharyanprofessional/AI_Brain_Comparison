@@ -63,9 +63,9 @@ def test_each_upgrade_changes_its_stat():
     assert speed_m(ultima) == 38
     ultima.cargo = 450                                # half of 900: 85 percent of top speed
     assert speed_m(ultima) == pytest.approx(38 * 0.85)
-    assert (ultima.cargo_capacity, ultima.armor, ultima.firepower, ultima.max_ammo) == (900, 14, 40, 16)
-    assert damage(ultima.firepower, rules.ARMOR) == 35
-    assert damage(rules.FIREPOWER, ultima.armor) == 21
+    assert (ultima.cargo_capacity, ultima.armor, ultima.firepower, ultima.max_ammo) == (900, 14, 25, 16)
+    assert damage(ultima.firepower, rules.ARMOR) == 20
+    assert damage(rules.FIREPOWER, ultima.armor) == 6
 
 
 def test_bigger_cargo_collects_more():
@@ -80,10 +80,10 @@ def test_bigger_cargo_collects_more():
 def test_damage_uses_shooter_firepower_and_target_armor(duel):
     state, a, b = duel
     sure_shots(state, a)
-    a.upgrades["firepower"] = 3                       # 50
+    a.upgrades["firepower"] = 3                       # 35
     b.upgrades["armor"] = 1                           # 8
     play_tick(state, {a.id: Shoot(b.id)})
-    assert b.hp == rules.MAX_HP - 42
+    assert b.hp == rules.MAX_HP - 27
 
 
 def test_bigger_ammo_capacity_is_filled_at_the_vault():
