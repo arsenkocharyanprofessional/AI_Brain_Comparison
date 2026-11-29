@@ -25,8 +25,23 @@ collects like every other Ultima and also takes teammates' cash:
   the fight rule, dies, or they have not met MEETING_SLACK_TICKS after both
   should have been there; the collector then drives home as usual.
 
-The default fight rule still comes first for every Ultima. Every meeting
-and handover is logged with its reason (Convoy.decisions).
+Cash rescue: an Ultima carrying at least MIN_RESCUE_CASH that was shot at
+looks for a teammate to take its cash (the one they can meet soonest;
+Arsen: only when it can really save). The same meeting search gives the
+meeting point, and the rescue starts only if they can meet and hand over
+before the attacked Ultima is expected to die (hits it can still take x
+reload / the rivals' hit chance, from the rules) and before it could reach
+home anyway. Both drive to the meeting point, the attacked one shooting back
+on the way; within 30 m it hands over its cash (an empty Ultima is no
+longer worth robbing) and the helper takes the cash home. A rescue is given
+up when either dies, the helper is attacked or must flee, the attacked
+Ultima has no more cash, nobody shot at it for RESCUE_QUIET_TICKS, or they
+have not met MEETING_SLACK_TICKS after it was due. One rescue at a time;
+it comes before courier meetings.
+
+The default fight rule still comes first for every Ultima, except that a
+rescue may send a fleeing Ultima to its helper instead of home. Every
+meeting, rescue and handover is logged with its reason (Convoy.decisions).
 """
 
 from collections import Counter
@@ -35,14 +50,17 @@ from dataclasses import dataclass
 from brains.assignment import AtmProblem, Worker
 from brains.astar import astar
 from brains.danger import DangerMap
-from brains.driving import Driver, standing_at
+from brains.driving import Driver, meters_to_heading, standing_at
 from brains.exploration import heading_to
+from brains.expected_value import hits_needed
+from brains.fighting import FLEE_HP, can_shoot, living_only, shoot_while, without
 from brains.fill_rates import global_tick
 from brains.meeting import MeetingPoint, soonest_meeting, travel_ticks
 from brains.planner import TIME_MARGIN_TICKS, Planner
 from engine import rules
-from engine.actions import Handover
+from engine.actions import Handover, Move
 from engine.geometry import distance, node_xy
+from engine.shooting import hit_chance
 from engine.movement import speed_with_cargo
 
 MIN_MEETING_CASH = 100        # first guess: less is not worth the courier's drive
@@ -50,6 +68,8 @@ MIN_GAIN_TICKS = 10           # first guess: collector's saving minus courier's 
 RECHECK_TICKS = 10            # a collector heading home is checked again this often
 MEETING_SLACK_TICKS = 10      # a meeting not done this long after it was due is given up
 CONVOY_DANGER_WEIGHT = 2.0    # a street near a rival seen lately counts as 3 times as long
+MIN_RESCUE_CASH = 100         # first guess: less is not worth a teammate's drive
+RESCUE_QUIET_TICKS = 2 * rules.RELOAD_TICKS + 1   # no shot for two reloads: the attack is over
 
 
 @dataclass(frozen=True)
@@ -62,6 +82,14 @@ class MeetingPlan:
     @property
     def gain(self) -> float:
         return self.saved - self.detour
+
+
+@dataclass
+class Rescue:
+    victim: str               # the attacked Ultima with cash
+    helper: str               # the teammate that takes it
+    node: int                 # where they meet
+    due: float                # week tick by which both should be there
 
 
 @dataclass
@@ -86,24 +114,40 @@ class Convoy(Planner):
         self.wait_spot_atms = 0     # how many known ATMs the wait spot was worked out from
         self.decisions = []         # the decision log: dicts with day, tick, ultima, text (and the numbers)
         self.meeting_nodes = 0      # thinking cost: meeting point searches
-        self.stats = Counter()      # meetings, handovers, cash handed over, meetings given up
+        self.stats = Counter()      # meetings, handovers, cash handed over, rescues, cash rescued, given up
+        self.rescue = None
+        self.taking_home = set()    # helpers driving rescued cash home
+        self.last_shot_at = {}      # own Ultima id -> week tick it was last shot at
 
     def start_day(self, view) -> None:
         super().start_day(view)
         self.courier_id = view.ultimas[-1].id     # fixed, even when it is dead or fighting
         self.scout_id = view.ultimas[-2].id       # another Ultima scouts, so the courier stays central
         self.give_up_meeting(view, "the day ended")
+        self.give_up_rescue(view, "the day ended")
+        self.taking_home.clear()
         self.last_checked.clear()
         self.danger.clear()
 
     # Each tick
 
+    def decide(self, view) -> dict:
+        orders = super().decide(view)
+        self.rescue_orders(living_only(view), orders)
+        return orders
+
     def work_orders(self, calm) -> dict:
         self.danger.remember(calm)
-        orders = super().work_orders(calm)
+        for ultima in calm.ultimas:
+            if ultima.id in self.taking_home and (ultima.cargo == 0 or standing_at(ultima, calm.vault_node)):
+                self.taking_home.discard(ultima.id)
+        orders = super().work_orders(without(calm, self.taking_home))
+        for ultima in calm.ultimas:
+            if ultima.id in self.taking_home:
+                orders[ultima.id] = self.drive_or_wait(calm, ultima, calm.vault_node)
         courier = ultima_by_id(calm, self.courier_id)
-        if courier is None:
-            self.give_up_meeting(calm, "the courier is fighting, repairing or dead")
+        if courier is None or courier.id in self.taking_home or self.in_rescue(courier.id):
+            self.give_up_meeting(calm, "the courier is fighting, repairing, dead or helping")
             return orders
         if self.meeting is not None:
             self.check_meeting(calm, courier)
@@ -129,7 +173,8 @@ class Convoy(Planner):
         now = global_tick(view)
         best = None
         for ultima in view.ultimas:
-            if ultima.id == courier.id or not self.heading_home_with_cash(view, ultima):
+            busy = ultima.id == courier.id or self.in_rescue(ultima.id) or ultima.id in self.taking_home
+            if busy or not self.heading_home_with_cash(view, ultima):
                 continue
             if now - self.last_checked.get(ultima.id, -RECHECK_TICKS) < RECHECK_TICKS:
                 continue
@@ -235,8 +280,8 @@ class Convoy(Planner):
         giver = ultima_by_id(view, self.meeting.giver)
         if distance(giver.xy, courier.xy) <= rules.HANDOVER_RANGE_M:
             return self.hand_over(view, giver, courier)
-        return {giver.id: self.drive_or_wait(view, giver, self.meeting.node),
-                courier.id: self.drive_or_wait(view, courier, self.meeting.node)}
+        return {giver.id: self.drive_to_meet(view, giver, self.meeting.node),
+                courier.id: self.drive_to_meet(view, courier, self.meeting.node)}
 
     def hand_over(self, view, giver, courier) -> dict:
         self.stats["handovers"] += 1
@@ -248,6 +293,121 @@ class Convoy(Planner):
         self.meeting = None
         return {giver.id: Handover(courier.id)}     # the courier keeps its own plan's order
 
+    # Cash rescue
+
+    def in_rescue(self, ultima_id) -> bool:
+        return self.rescue is not None and ultima_id in (self.rescue.victim, self.rescue.helper)
+
+    def rescue_orders(self, view, orders: dict) -> None:
+        """Start, carry on or give up the rescue; its orders replace the plan's for both Ultimas."""
+        now = global_tick(view)
+        for ultima in view.ultimas:
+            if ultima.shot_by:
+                self.last_shot_at[ultima.id] = now
+        if self.rescue is not None:
+            self.check_rescue(view, now)
+        if self.rescue is None:
+            self.start_rescue(view, now)
+        if self.rescue is None:
+            return
+        victim = ultima_by_id(view, self.rescue.victim)
+        helper = ultima_by_id(view, self.rescue.helper)
+        if distance(victim.xy, helper.xy) <= rules.HANDOVER_RANGE_M:
+            self.finish_rescue(view, victim, helper, orders)
+            return
+        orders[victim.id] = self.fight_back_while(victim, self.drive_to_meet(view, victim, self.rescue.node))
+        orders[helper.id] = self.drive_to_meet(view, helper, self.rescue.node)
+
+    def start_rescue(self, view, now) -> None:
+        for victim in view.ultimas:
+            if not victim.shot_by or victim.cargo < MIN_RESCUE_CASH or victim.id in self.taking_home:
+                continue
+            best = None
+            for helper in view.ultimas:
+                if not self.can_help(view, helper, victim):
+                    continue
+                point = self.rescue_point(view, victim, helper)
+                if point is not None and (best is None or point.ticks < best[1].ticks):
+                    best = (helper, point)
+            if best is None:
+                continue
+            helper, point = best
+            if self.meeting is not None and {victim.id, helper.id} & {self.meeting.giver, self.courier_id}:
+                self.give_up_meeting(view, "a rescue comes first")
+            self.rescue = Rescue(victim.id, helper.id, point.node, now + point.ticks)
+            self.stats["rescues"] += 1
+            self.log(view, victim, "calls for rescue",
+                     f"{helper.id} meets it in {point.ticks:.0f} ticks, before it is expected to die "
+                     f"in {self.ticks_to_live(view, victim):.0f}", cash=victim.cargo, helper=helper.id)
+            return
+
+    def can_help(self, view, helper, victim) -> bool:
+        repairing = standing_at(helper, view.vault_node) and helper.hp < rules.MAX_HP
+        return (helper.id != victim.id and not helper.shot_by and helper.hp > FLEE_HP and helper.ammo > 0
+                and not repairing and helper.id not in self.taking_home
+                and helper.cargo_capacity - helper.cargo >= MIN_RESCUE_CASH)
+
+    def ticks_to_live(self, view, victim) -> float:
+        """Expected ticks before the shooters land the hits it can still take (from the rules)."""
+        shooters = [enemy for enemy in view.enemies if enemy.id in victim.shot_by]
+        if not shooters:
+            return 0.0
+        hit = sum(hit_chance(min(distance(victim.xy, s.xy), rules.SHOT_RANGE_M)) for s in shooters)
+        return rules.RELOAD_TICKS * hits_needed(victim.hp, rules.FIREPOWER, victim.armor) / hit
+
+    def rescue_point(self, view, victim, helper) -> MeetingPoint | None:
+        """Where they can meet and hand over before it is expected to die and before it could be home."""
+        cost = self.danger.street_cost
+        deadline = self.ticks_to_live(view, victim) - 1       # the handover takes a tick
+        victim_ticks, victim_nodes = travel_ticks(view, victim, cost, deadline)
+        helper_ticks, helper_nodes = travel_ticks(view, helper, cost, deadline)
+        self.meeting_nodes += victim_nodes + helper_nodes
+        point = soonest_meeting(victim_ticks, helper_ticks)
+        home = victim_ticks.get(view.vault_node)
+        if point is None or (home is not None and home <= point.ticks):
+            return None             # no meeting in time, or home is as close
+        return point
+
+    def check_rescue(self, view, now) -> None:
+        victim = ultima_by_id(view, self.rescue.victim)
+        helper = ultima_by_id(view, self.rescue.helper)
+        if victim is None or helper is None:
+            self.give_up_rescue(view, "one of them died")
+        elif helper.shot_by or helper.hp <= FLEE_HP:
+            self.give_up_rescue(view, "the helper is under fire")
+        elif victim.cargo == 0:
+            self.give_up_rescue(view, "no cash left to save")
+        elif now - self.last_shot_at.get(victim.id, now) > RESCUE_QUIET_TICKS:
+            self.give_up_rescue(view, "the attack is over")
+        elif now > self.rescue.due + MEETING_SLACK_TICKS:
+            self.give_up_rescue(view, "they did not meet in time")
+
+    def give_up_rescue(self, view, reason: str) -> None:
+        if self.rescue is None:
+            return
+        self.stats["rescues given up"] += 1
+        self.decisions.append({"day": view.day, "tick": view.tick, "ultima": self.rescue.victim,
+                               "text": f"{self.rescue.victim} gives up its rescue: {reason}",
+                               "how": "gives up rescue"})
+        self.rescue = None
+
+    def finish_rescue(self, view, victim, helper, orders) -> None:
+        self.stats["rescue handovers"] += 1
+        self.stats["cash rescued"] += victim.cargo
+        self.log(view, victim, "is rescued", f"{victim.cargo:.0f} cash handed to {helper.id}", cash=victim.cargo)
+        orders[victim.id] = Handover(helper.id)
+        orders[helper.id] = self.drive_or_wait(view, helper, view.vault_node)
+        self.stop_work(helper.id)   # its trip waits: the rescued cash goes home first
+        self.taking_home.add(helper.id)
+        self.rescue = None
+
+    def fight_back_while(self, ultima, order):
+        """Shoot back at a shooter still in line of fire while driving, as the default fight rule does."""
+        shooters = [enemy for enemy in ultima.shot_by if enemy in ultima.targets]
+        if shooters and can_shoot(ultima):
+            return shoot_while(order, shooters[0])
+        return order
+
     # The courier between meetings
 
     def courier_is_idle(self, courier) -> bool:
@@ -258,6 +418,22 @@ class Convoy(Planner):
         busy = (courier.id in self.trips or courier.id in self.explorer.targets
                 or courier.id in self.shopper.going_to)
         return not busy and courier.cargo == 0
+
+    def drive_to_meet(self, view, ultima, goal: int):
+        """Like drive_or_wait, but mid street it turns around when that way is cheaper,
+        as the meeting search allowed (the driver always drives on to the street's end)."""
+        if ultima.edge is None or standing_at(ultima, goal):
+            return self.drive_or_wait(view, ultima, goal)
+        back, ahead = ultima.edge[0], ultima.edge[1]
+        cost = self.danger.street_cost
+        behind = astar(view.known_map, back, goal, cost)
+        onward = astar(view.known_map, ahead, goal, cost)
+        self.meeting_nodes += behind.nodes_expanded + onward.nodes_expanded
+        if behind.route is None or onward.route is None:
+            return self.drive_or_wait(view, ultima, goal)
+        if ultima.progress_m + behind.route.length_m < meters_to_heading(view, ultima) + onward.route.length_m:
+            return Move(behind.route.path)
+        return self.drive_or_wait(view, ultima, goal)
 
     def drive_or_wait(self, view, ultima, goal: int):
         if standing_at(ultima, goal):

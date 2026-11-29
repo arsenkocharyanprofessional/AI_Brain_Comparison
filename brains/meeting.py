@@ -2,7 +2,7 @@
 
 One search (Dijkstra) from each of the two Ultimas over the known map gives
 the ticks each needs to reach every intersection, at the speed its cargo
-allows, from where it is now (mid street included). Streets near rivals
+allows, from where it is now (mid street it may drive on or turn around). Streets near rivals
 seen lately count as slower (brains/danger.py), so meetings stay away
 from them. The meeting point is the intersection where the later of the
 two arrives soonest: that is when the handover can happen. Ties go to the
@@ -37,11 +37,12 @@ def travel_ticks(view, ultima, street_cost, max_ticks: float) -> tuple[dict, int
     """Ticks from the Ultima to every intersection reachable within max_ticks, and nodes used."""
     speed = speed_with_cargo(ultima.cargo, ultima.cargo_capacity, ultima.top_speed)
     graph = view.known_map
-    start = heading_to(ultima)
-    # shortcut: mid street it is timed driving on to the street's end, never turning back.
-    best = {start: meters_to_heading(view, ultima) / speed}
+    best = {heading_to(ultima): meters_to_heading(view, ultima) / speed}
+    if ultima.edge is not None:
+        best[ultima.edge[0]] = ultima.progress_m / speed    # an Ultima may turn around mid street
     done = set()
-    open_list = [(best[start], start)]
+    open_list = [(ticks, node) for node, ticks in best.items()]
+    heapq.heapify(open_list)
     nodes = 0
     while open_list:
         ticks, node = heapq.heappop(open_list)
