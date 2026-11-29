@@ -19,7 +19,8 @@ The hunter
   next rival after PATROL_WAIT_TICKS there.
 * Takes loot home once it is heavy, or when the day is ending and it
   carries cash, and goes home to reload when its ammo runs low.
-* Buys firepower and ammo (its own buying table).
+* Buys firepower for the hunter (its own buying table; extra ammo was
+  measured to be worth nothing, see HUNTER_UPGRADE_VALUES).
 
 The collectors are Planner Ultimas, plus very good chances: an enemy in
 line of fire carrying cash is shot when expected gain beats twice the
@@ -32,11 +33,14 @@ Every attack decision is written to self.decisions with its reason, for
 the decision log in the viewer.
 """
 
+from collections import Counter
+
 from brains.astar import astar
 from brains.driving import standing_at
 from brains.expected_value import attack_check
 from brains.exploration import heading_to
 from brains.fighting import can_shoot, shoot_while, without
+from brains.fill_rates import global_tick
 from brains.interception import find_interception, guessed_speed
 from brains.planner import TIME_MARGIN_TICKS, Planner
 from brains.shopping import Shopper
@@ -54,13 +58,16 @@ PATROL_BAND_M = 50                        # intersections within this of that di
 PATROL_WAIT_TICKS = 100
 FIGHT_DISTANCE_GUESS_M = 25               # at a meeting point: the middle of the 50 m range
 COLLECTOR_MARGIN = 2.0                    # collectors attack only when gain > 2 x cost
+FIGHT_GAP_TICKS = 20                      # a fight ends after this long without shots (CLAUDE.md, Experiments)
 
-# First guesses, measured in part 4: what one more tier is worth per tick to
-# the hunter. Firepower tier 1 makes 3 hits kill instead of 4; tiers 2 and 3
-# only matter against armored rivals. More ammo keeps it out longer.
+# What one more tier is worth per tick to the hunter, measured in part 4
+# (experiments/hunter_check.py: 45 weeks with the upgrade free from Monday
+# against none): firepower tier 1 (3 hits kill instead of 4) +245 a week;
+# ammo tier 1 nothing (the hunter goes home to reload long before 12 shots
+# run out). Tiers 2 and 3 only matter against armored rivals: measure again
+# once brains that buy armor exist.
 HUNTER_UPGRADE_VALUES = {
-    "firepower": (300 / 3000, 0.0, 0.0),
-    "ammo": (100 / 3000, 0.0, 0.0),
+    "firepower": (245 / 3000, 0.0, 0.0),
 }
 
 
@@ -74,7 +81,9 @@ class Hunter(Planner):
         self.patrol_index = 0       # which rival vault it waits at
         self.patrol_waited = 0      # ticks waited at the current patrol spot
         self.patrol_spot = None     # where it waits now (worked out once per rival vault)
-        self.decisions = []         # the decision log: dicts with day, tick, ultima, text
+        self.decisions = []         # the decision log: dicts with day, tick, ultima, text (and the numbers)
+        self.last_shot_tick = {}    # (own Ultima id, rival id) -> week tick of our last shot at it
+        self.hunter_time = Counter()    # ticks the hunter spent on each job (personality stats)
         self.hunt_nodes = 0         # thinking cost: interception searches (the Hunter's own method)
 
     @property
@@ -110,8 +119,19 @@ class Hunter(Planner):
             self.chased = None      # fleeing: the hunt is off
             self.hunter_shopper.forget(ultima_id)
 
-    def log(self, view, ultima, text: str) -> None:
-        self.decisions.append({"day": view.day, "tick": view.tick, "ultima": ultima.id, "text": text})
+    def log(self, view, ultima, how: str, rival, check) -> None:
+        text = f"{ultima.id} {how} {rival.id} ({rival.cargo_label}): {check.reason()}"
+        self.decisions.append({"day": view.day, "tick": view.tick, "ultima": ultima.id, "text": text,
+                               "how": how, "target": rival.id, "win_chance": check.duel.win,
+                               "gain": check.gain, "cost": check.cost})
+
+    def log_shot(self, view, ultima, how: str, rival, check) -> None:
+        """Log the first shot of a new fight with this rival (later shots of the same fight are not logged)."""
+        now = global_tick(view)
+        last = self.last_shot_tick.get((ultima.id, rival.id))
+        if last is None or now - last > FIGHT_GAP_TICKS:
+            self.log(view, ultima, how, rival, check)
+        self.last_shot_tick[(ultima.id, rival.id)] = now
 
     # Collectors: very good chances only
 
@@ -126,8 +146,7 @@ class Hunter(Planner):
             order = orders.get(ultima.id)
             if order is None or isinstance(order, Move):   # a collect keeps its tick
                 orders[ultima.id] = shoot_while(order, rival.id)
-                self.log(collectors, ultima, f"{ultima.id} takes a chance on {rival.id} "
-                                             f"({rival.cargo_label}): {check.reason()}")
+                self.log_shot(collectors, ultima, "takes a chance on", rival, check)
 
     def best_shot(self, view, ultima, margin: float):
         """The loaded enemy in line of fire most worth shooting, with its check, or None."""
@@ -146,6 +165,7 @@ class Hunter(Planner):
     def hunter_order(self, view, hunter):
         shop_order = self.hunter_shopping(view, hunter)
         if shop_order is not None:
+            self.hunter_time["shopping"] += 1
             return shop_order
         move = self.hunter_move(view, hunter)
         if not can_shoot(hunter):
@@ -154,8 +174,7 @@ class Hunter(Planner):
         if best is None:
             return move
         rival, check = best
-        if self.chased is None or self.chased[0] != rival.id:
-            self.log(view, hunter, f"{hunter.id} attacks {rival.id} ({rival.cargo_label}): {check.reason()}")
+        self.log_shot(view, hunter, "attacks", rival, check)
         self.chased = (rival.id, heading_to(rival), LOST_TARGET_TICKS)
         return shoot_while(move, rival.id)
 
@@ -169,12 +188,14 @@ class Hunter(Planner):
         """Where the hunter drives this tick (or None to wait)."""
         if self.must_go_home(view, hunter):
             self.chased = None
+            self.hunter_time["going home"] += 1
             return self.go_home(view, hunter)
         goal = self.hunt_goal(view, hunter)
         if goal is None and self.scouting():
             return self.explore(view, hunter)
         if goal is None:
             return self.patrol(view, hunter)
+        self.hunter_time["hunting"] += 1
         self.patrol_waited = 0
         if standing_at(hunter, goal):
             return None             # at the meeting point: it comes this way
@@ -186,7 +207,10 @@ class Hunter(Planner):
     def explore(self, view, hunter):
         alone = without(view, {u.id for u in view.ultimas if u.id != hunter.id})
         order = self.explorer.orders(alone, {hunter.id}).get(hunter.id)
-        return order or self.patrol(view, hunter)   # nothing reachable left to explore
+        if order is None:
+            return self.patrol(view, hunter)   # nothing reachable left to explore
+        self.hunter_time["exploring"] += 1
+        return order
 
     def must_go_home(self, view, hunter) -> bool:
         if hunter.cargo >= GO_HOME_CARGO or hunter.ammo < RELOAD_BELOW_AMMO:
@@ -208,7 +232,7 @@ class Hunter(Planner):
         if best is not None:
             rival, goal, check, how = best
             if self.chased is None or self.chased[0] != rival.id:
-                self.log(view, hunter, f"{hunter.id} {how} {rival.id} ({rival.cargo_label}): {check.reason()}")
+                self.log(view, hunter, how, rival, check)
             self.chased = (rival.id, goal, LOST_TARGET_TICKS)
             return goal
         if self.chased is None:
@@ -251,6 +275,7 @@ class Hunter(Planner):
 
     def patrol(self, view, hunter):
         """Wait near a rival vault; after PATROL_WAIT_TICKS there, move on to the next rival."""
+        self.hunter_time["waiting near a rival vault"] += 1
         if self.patrol_spot is None:
             spots = patrol_spots(view)
             if not spots:

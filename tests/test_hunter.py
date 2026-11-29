@@ -117,3 +117,13 @@ def test_a_full_week_against_four_planners(layout_number):
     assert hunter.hunt_nodes > 0
     collects_by_hunter = [e for e in state.events if e["type"] == "collect" and e["ultima"] == hunter_id]
     assert collects_by_hunter == []
+
+
+def test_one_fight_is_logged_once():
+    state, ours, theirs = meeting(25, HUNTER, their_cargo=450)
+    brain = Hunter()
+    brain.decide(view_of(state, 0))
+    brain.decide(view_of(state, 0))         # same fight, the next shot: no new entry
+    attacks = [d for d in brain.decisions if d["how"] == "attacks"]
+    assert len(attacks) == 1
+    assert attacks[0]["target"] == theirs.id and 0 < attacks[0]["win_chance"] < 1
