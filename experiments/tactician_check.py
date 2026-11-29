@@ -110,9 +110,10 @@ def play_week(job) -> dict:
               "vaults": [bank.vault.cash for bank in state.banks], "bank": bank_stats(state, seat)}
     if variant != "planner":
         tactician = brains[seat]
-        result["decisions"] = len(tactician.decisions)
-        result["moves"] = dict(Counter(move for d in tactician.decisions for move in d["moves"].values()))
-        result["two_of_ours"] = sum(1 for d in tactician.decisions if len(d["moves"]) > 1)
+        fight_moves = [d for d in tactician.decisions if d["how"] == "fights"]   # not the "drives to help" ones
+        result["decisions"] = len(fight_moves)
+        result["moves"] = dict(Counter(move for d in fight_moves for move in d["moves"].values()))
+        result["two_of_ours"] = sum(1 for d in fight_moves if len(d["moves"]) > 1)
         result["help_ticks"] = tactician.fight.help_ticks
         result["tactics_nodes"] = tactician.tactics_nodes
     return result

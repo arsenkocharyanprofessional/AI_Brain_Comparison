@@ -303,8 +303,15 @@ class TacticsRule(FightRule):
             to_goal, _ = hunter_ticks_to(view, ultima, [goal])
             if goal in to_goal and to_goal[goal] <= HELP_MAX_TICKS:
                 ticks[ultima.id] = to_goal[goal]
-        fight.helper = min(ticks, key=ticks.get) if ticks else None
-        return by_id.get(fight.helper)
+        helper = min(ticks, key=ticks.get) if ticks else None
+        if helper is not None and helper != fight.helper:
+            self.decisions.append({
+                "day": view.day, "tick": view.tick, "ultima": helper, "how": "drives to help",
+                "text": (f"{helper} drives to help {fight.attacked} against {fight.rival}: "
+                         f"{ticks[helper]:.0f} ticks away, the nearest teammate that can come"),
+            })
+        fight.helper = helper
+        return by_id.get(helper)
 
     def helper_order(self, view, fight, helper) -> dict:
         """The helper drives to the attacked Ultima, which runs toward it when it can: they meet."""

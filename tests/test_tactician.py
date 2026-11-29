@@ -63,6 +63,10 @@ def test_the_nearest_teammate_comes_to_help():
     order = brain.decide(view_of(state, 0))["B0-U1"]
     assert isinstance(order, Move) and order.path[-1] == ours.edge[1]     # where the attacked one heads
     assert brain.fight.help_ticks == 1
+    helps = [d for d in brain.decisions if d["how"] == "drives to help"]
+    assert [d["ultima"] for d in helps] == ["B0-U1"] and helps[0]["text"].startswith(f"B0-U1 drives to help {ours.id}")
+    brain.decide(view_of(state, 0))
+    assert len([d for d in brain.decisions if d["how"] == "drives to help"]) == 1   # the same helper: logged once
 
 
 def test_the_attacked_ultima_runs_toward_its_helper():
