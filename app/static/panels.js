@@ -131,7 +131,7 @@ function eventText(event) {
 
 function eventColor(event) {
   const ultima = event.ultima || event.shooter || event.victim;
-  return ultima ? BANK_COLORS[bankOfUltima(ultima)] : "#6c737d";
+  return ultima ? BANK_COLORS[bankOfUltima(ultima)] : "#7f8792";
 }
 
 function countUpTo(frames, frame) {
@@ -198,7 +198,7 @@ function showDecisions(frame) {
     decisionList.append(listItem(color, whenText(decision) + ": " + readableIds(text)));
   }
   if (decisions.length === 0) {
-    decisionList.append(listItem("#6c737d", "This replay has no decisions. Make it again with app.make_replay."));
+    decisionList.append(listItem("#7f8792", "This replay has no decisions. Make it again with app.make_replay."));
   }
 }
 

@@ -26,23 +26,34 @@ pip install -r requirements.txt
 pytest
 ```
 
-## Replay viewer
+## Website (replays, brains and results)
 
 From the repository folder, with the virtual environment active:
 
 ```
-python -m app.make_replay --layout 1
+python -m app.make_replay --layout 1 --brains Tactician Planner Strategist Hunter Convoy
 python -m app.server
 ```
 
-Then open http://localhost:8000 in a browser. The first command plays one game (about 15 seconds) and saves its replay in `data/replays/`. Choose other brains per seat with `--brains`, for example `--brains Planner Greedy Planner Planner Planner`. Stop the server with Ctrl+C.
+Then open http://localhost:8000 in a browser. The site has five pages: Home, Brains (one page per brain), Replays, Results and Method. The first command plays one game (about a minute) and saves its replay in `data/replays/`, where the Replays page finds it. Choose the brain of each seat with `--brains`. Stop the server with Ctrl+C.
+
+The Results page reads `app/static/data/results.json`, which is committed. To make it again from scratch (about 40 minutes on 4 cores):
+
+```
+python -m experiments.batch
+python -m experiments.metrics
+python -m experiments.results_stats
+python -m experiments.charts
+```
+
+The dark map background on the Replays page needs internet; everything else works offline.
 
 ## Folders
 
 * `engine/` game rules and simulation
 * `brains/` one file per brain
 * `experiments/` batch runner and statistics
-* `app/` replay viewer and dashboard
+* `app/` the website: replay viewer, brain pages and results
 * `data/` cached maps and layouts (committed)
 * `docs/` assignment and deliverables
 * `tests/` unit tests

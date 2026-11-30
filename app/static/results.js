@@ -80,20 +80,24 @@ function answerText(results) {
   return text;
 }
 
+function sizeName(size) {
+  return size.replace(".0 km", " km");   // "2.0 km" reads as "2 km"
+}
+
 function sizeText(results) {
   const sizes = Object.keys(results.map_size);
   const differ = sizes.filter((s) => results.map_size[s].friedman_p < SIGNIFICANT);
   const same = sizes.filter((s) => !differ.includes(s));
   let text = "";
   if (same.length) {
-    text += "On the " + same.join(" and ") + " maps the brains cannot be told apart. ";
+    text += "On the " + same.map(sizeName).join(" and ") + " maps the brains cannot be told apart. ";
   }
   if (differ.length) {
-    text += "On the " + differ.join(" and ") + " maps they clearly differ. ";
+    text += "On the " + differ.map(sizeName).join(" and ") + " maps they clearly differ. ";
   }
   const hunter = results.map_size;
   text += "The aggressive Hunter does relatively best on the small crowded maps, where rivals pass by often, " +
-    "and falls further behind as the maps grow (" + sizes.map((s) => s + ": " + signed(hunter[s].Hunter.mean)).join(", ") + ").";
+    "and falls further behind as the maps grow (" + sizes.map((s) => sizeName(s) + ": " + signed(hunter[s].Hunter.mean)).join(", ") + ").";
   return text;
 }
 
@@ -166,7 +170,7 @@ function drawByDay(results) {
       scales: {
         x: { grid: { color: "#16191e" }, ticks: { color: "#9ba3ae", font: { family: "Instrument Sans", size: 14 } } },
         y: {
-          grid: { color: (c) => (c.tick.value === 0 ? "#6c737d" : "#16191e") },
+          grid: { color: (c) => (c.tick.value === 0 ? "#7f8792" : "#16191e") },
           ticks: { color: "#9ba3ae", font: { family: "Instrument Sans", size: 13 }, callback: (v) => signed(v) },
         },
       },

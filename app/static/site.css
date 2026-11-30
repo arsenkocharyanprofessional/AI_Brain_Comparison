@@ -10,7 +10,7 @@
   --line: #24282f;           /* hairlines between parts */
   --chrome: #e8ebef;         /* main text */
   --steel: #9ba3ae;          /* secondary text */
-  --steel-dim: #6c737d;      /* hints and axis labels */
+  --steel-dim: #7f8792;      /* hints and axis labels */
   --ice: #9fd0ff;            /* links, focus and the few highlights (the star's glow) */
 
   /* One colour per brain (Arsen's pictures), the same everywhere. */
@@ -123,7 +123,7 @@ p { margin: 0; max-width: 62ch; }
 
 .nav-toggle { display: none; }
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .nav { gap: 12px; }
   .nav-toggle {
     display: block;

@@ -33,7 +33,7 @@ const BRAINS = {
       ],
       note: "Example numbers, chosen to show the steps.",
     },
-    strengths: "Steady and cheap to run: about 2 seconds of thinking a week.",
+    strengths: "Steady and cheap to run: a few seconds of thinking a week, the least of all five.",
     weaknesses: "It never fights for its cash, so it loses the most on the road to robbers.",
   },
 
