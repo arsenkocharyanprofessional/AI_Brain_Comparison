@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Method · Vault Wars</title>
+  <link rel="icon" href="img/star.webp">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="results.css">
+  <link rel="stylesheet" href="method.css">
+</head>
+<body data-nav="solid">
+  <main>
+    <header class="page results-head">
+      <h1 class="rise">Method</h1>
+      <p class="lead rise later">How we made the comparison fair, what every number on the results page means, and what the results cannot tell you.</p>
+    </header>
+
+    <section class="page block split" aria-labelledby="fair-title">
+      <div class="block-head">
+        <h2 id="fair-title">A fair fight</h2>
+        <p class="answer">A brain should win because of how it thinks, not because of a lucky map or a lucky seat.</p>
+      </div>
+      <ol class="process">
+        <li><h3>30 maps</h3><p>Real road networks around Republic Square, 10 each at three sizes: about 4, 5 and 6 km across. Smaller maps are more crowded, so rivals meet more often. Each map gets its own vaults, ATMs and shops from a fixed random seed.</p></li>
+        <li><h3>Equal banks</h3><p>On a map, every bank gets the same 8 ATM fill speeds, shuffled over its own ATMs, and its vault sits on the same ring around the centre. All banks start with 1,000 cash.</p></li>
+        <li><h3>Every brain in every seat</h3><p>Each map is played 5 times. Between games the brains move one vault along, so every brain plays from every vault on every map: 150 games.</p></li>
+        <li><h3>Repeatable</h3><p>Every Ultima rolls its own seeded dice, so the same map and seats always give exactly the same game, on any computer.</p></li>
+      </ol>
+    </section>
+
+    <section class="page block" aria-labelledby="rotation-title">
+      <div class="block-head">
+        <h2 id="rotation-title">One map, five games</h2>
+        <p class="answer">Here is the seating for map 1. Each column is one game; each row is one vault. Read across a row: every brain gets a turn at that vault.</p>
+      </div>
+      <div class="table-wrap"><table class="rotation" id="rotation"></table></div>
+    </section>
+
+    <section class="page block split" aria-labelledby="numbers-title">
+      <div class="block-head">
+        <h2 id="numbers-title">What the numbers mean</h2>
+        <p class="answer">All are per game, which is one week, for one bank, averaged over the 150 games.</p>
+      </div>
+      <dl class="glossary">
+        <div><dt>Vault</dt><dd>Cash in the vault on Friday evening. This decides the winner.</dd></div>
+        <div><dt>Compared with game</dt><dd>The vault minus the average vault of the five banks in the same game. It removes how rich the map is, so games can be compared.</dd></div>
+        <div><dt>Place</dt><dd>Finishing place in the game, 1 for the richest bank to 5 for the poorest.</dd></div>
+        <div><dt>Collected</dt><dd>Cash taken out of the bank's own ATMs.</dd></div>
+        <div><dt>Loot</dt><dd>Cash taken from rival Ultimas the bank destroyed.</dd></div>
+        <div><dt>Lost on road</dt><dd>Cash the bank's Ultimas lost: taken by robbers, destroyed in fights, or still on the road at day end.</dd></div>
+        <div><dt>Fights started, kills, deaths</dt><dd>A fight starts with the first shot between two Ultimas of different banks. A kill is a rival Ultima destroyed.</dd></div>
+        <div><dt>Thinking</dt><dd>Seconds a bank's brain spent deciding over the week. Each brain's own search also has the same node budget per decision.</dd></div>
+      </dl>
+    </section>
+
+    <section class="page block split" aria-labelledby="tests-title">
+      <div class="block-head">
+        <h2 id="tests-title">How we test a difference</h2>
+        <p class="answer">Some maps are much richer than others, so we compare brains on the same maps rather than all games at once.</p>
+      </div>
+      <ol class="process">
+        <li><h3>Average per map</h3><p>For each brain and map, average its 5 games. That gives 30 paired numbers per brain, one per map.</p></li>
+        <li><h3>Do the five differ at all?</h3><p>The Friedman test ranks the five brains on every map and asks whether the ranks are too uneven to be chance.</p></li>
+        <li><h3>Which pairs differ?</h3><p>The Wilcoxon signed rank test compares two brains map by map. With 10 pairs to check, Holm's correction makes each check stricter, so a lucky result is not reported as a finding.</p></li>
+        <li><h3>Proven means below 0.05</h3><p>A p value below 0.05 means a difference this large would come from chance less than 1 time in 20.</p></li>
+      </ol>
+    </section>
+
+    <section class="page block split" aria-labelledby="limits-title">
+      <div class="block-head">
+        <h2 id="limits-title">What the results cannot tell you</h2>
+      </div>
+      <ul class="limits">
+        <li>The results hold for our rule numbers. Different damage, speed or prices would change how often fights pay.</li>
+        <li>Every game uses 4 Ultimas per bank and 150 m vision, the experiment's defaults.</li>
+        <li>The Tactician and the Strategist assume how rivals behave. When a rival does something else, their plans are only as good as that guess.</li>
+        <li>The Tactician's search has a hard stop, about 8 seconds per decision, so in rare large fights it plans with a shallower search.</li>
+        <li>Thinking times were measured with 4 games running at once, so they compare brains with each other, not with other computers.</li>
+        <li>30 maps is enough to see large gaps. Small gaps between the four leading brains could be real but stay unproven.</li>
+      </ul>
+    </section>
+  </main>
+  <script src="site.js"></script>
+  <script src="method.js"></script>
+</body>
+</html>

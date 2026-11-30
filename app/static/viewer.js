@@ -1,8 +1,27 @@
 // Vault Wars replay viewer: the layout on the real Yerevan map, and the
 // Ultimas played back tick by tick.
 
-// One colour per bank (seat), easy to tell apart, also for most colour blind viewers.
-const BANK_COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#e377c2", "#9467bd"];
+// Each bank takes its brain's colour (BRAIN_COLOURS in site.js), so a brain looks the
+// same on every page. Brains without their own colour (test brains) and a second bank
+// with the same brain get a spare colour instead.
+const SPARE_COLORS = ["#e8ebef", "#7fd8e0", "#f2d36b", "#ff8fc7", "#b5b9c0"];
+let BANK_COLORS = SPARE_COLORS.slice();
+
+function bankColors(brains) {
+  const used = new Set();
+  return brains.map((brain, bank) => {
+    const color = BRAIN_COLOURS[brain];
+    if (color && !used.has(color)) {
+      used.add(color);
+      return color;
+    }
+    return SPARE_COLORS[bank];
+  });
+}
+
+// The last Ultima of a Hunter bank is its hunter, and of a Convoy bank its courier
+// (brains/hunter.py, brains/convoy.py).
+const SPECIAL_ROLES = { Hunter: "hunter", Convoy: "courier" };
 
 const picker = document.getElementById("replay-picker");
 const summary = document.getElementById("summary");
@@ -20,12 +39,15 @@ const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 // A canvas draws thousands of road lines much faster than one SVG element each.
 const map = L.map("map", { preferCanvas: true });
-const streetMap = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+const OSM_CREDIT = 'Map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const darkMap = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
   maxZoom: 19,
-  attribution: 'Map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  subdomains: "abcd",
+  attribution: OSM_CREDIT + ', map style by <a href="https://carto.com/attributions">CARTO</a>',
 }).addTo(map);
+const streetMap = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: OSM_CREDIT });
 const noBackground = L.layerGroup();
-L.control.layers({ "Street map": streetMap, "No background": noBackground }).addTo(map);
+L.control.layers({ "Dark map": darkMap, "Street map": streetMap, "No background": noBackground }).addTo(map);
 L.control.scale({ imperial: false }).addTo(map);
 
 const roadsLayer = L.layerGroup().addTo(map);
@@ -65,7 +87,7 @@ function bankLabel(meta, bank) {
 function drawRoads(lines) {
   roadsLayer.clearLayers();
   for (const line of lines) {
-    L.polyline(line, { color: "#555", weight: 2, opacity: 0.7, interactive: false }).addTo(roadsLayer);
+    L.polyline(line, { color: "#56606e", weight: 1.5, opacity: 0.55, interactive: false }).addTo(roadsLayer);
   }
   map.fitBounds(L.latLngBounds(lines.flat()));
 }
@@ -79,22 +101,25 @@ function drawSafeZone(position, radiusM, color) {
 function drawVault(meta, bank) {
   const position = meta.vaults[bank];
   drawSafeZone(position, meta.safe_zone_m, BANK_COLORS[bank]);
+  const brain = meta.brains[bank];
+  const face = BRAIN_COLOURS[brain] ? "background-image:url(img/face-" + brainKey(brain) + ".webp)" : "";
   const icon = L.divIcon({
     className: "vault-icon",
-    html: '<div style="background:' + BANK_COLORS[bank] + '">' + (bank + 1) + "</div>",
-    iconSize: [26, 26],
+    html: '<div class="vault-face" style="--bank:' + BANK_COLORS[bank] + ";" + face + '">' +
+          (face ? "" : bank + 1) + '<span class="vault-number">' + (bank + 1) + "</span></div>",
+    iconSize: [44, 44],
   });
   L.marker(position, { icon: icon }).bindTooltip("Vault of " + bankLabel(meta, bank)).addTo(layoutLayer);
 }
 
 function drawAtm(meta, atm) {
   L.circleMarker(atm.pos, {
-    radius: 6, color: "#fff", weight: 2, fillColor: BANK_COLORS[atm.bank], fillOpacity: 1,
+    radius: 5, color: "#000", weight: 2, fillColor: BANK_COLORS[atm.bank], fillOpacity: 1,
   }).bindTooltip("ATM of " + bankLabel(meta, atm.bank)).addTo(layoutLayer);
 }
 
 function drawShop(position, meta) {
-  drawSafeZone(position, meta.safe_zone_m, "#222");
+  drawSafeZone(position, meta.safe_zone_m, "#e8ebef");
   const icon = L.divIcon({
     className: "shop-icon",
     html: "<div></div>",
@@ -107,12 +132,23 @@ function fillLegend(meta) {
   legend.innerHTML = "";
   meta.brains.forEach((brain, bank) => {
     const item = document.createElement("li");
-    const swatch = document.createElement("span");
-    swatch.className = "swatch";
-    swatch.style.background = BANK_COLORS[bank];
+    item.style.setProperty("--bank", BANK_COLORS[bank]);
+    let face;
+    if (BRAIN_COLOURS[brain]) {
+      face = document.createElement("img");
+      face.className = "face";
+      face.src = "img/face-" + brainKey(brain) + ".webp";
+      face.alt = "";
+    } else {
+      face = document.createElement("span");
+      face.className = "no-face";
+      face.textContent = bank + 1;
+    }
+    const name = document.createElement("span");
+    name.innerHTML = '<span class="bank-name">' + brain + '</span> <span class="bank-number">bank ' + (bank + 1) + "</span>";
     const cash = document.createElement("span");
     cash.className = "cash";  // filled in by panels.js as the replay plays
-    item.append(swatch, bankLabel(meta, bank), cash);
+    item.append(face, name, cash);
     legend.append(item);
   });
 }
@@ -137,7 +173,8 @@ const HP = 2, AMMO = 3, CARGO = 4, MAX_AMMO = 5, CARGO_CAPACITY = 6;
 function ultimaLabel(index) {  // shown when the mouse is over an Ultima
   const ultima = replay.frames[Math.floor(time)].ultimas[index];
   const id = replay.meta.ultimas[index];
-  const name = "Ultima " + ultimaNumber(id) + " of " + bankLabel(replay.meta, bankOfUltima(id));
+  const role = specialRole(id);
+  const name = "Ultima " + ultimaNumber(id) + (role ? ", the " + role + "," : "") + " of " + bankLabel(replay.meta, bankOfUltima(id));
   if (ultima[HP] === 0) {
     return name + ": dead, back at its vault soon";
   }
@@ -155,13 +192,23 @@ function ultimaNumber(id) {
   return Number(id.slice(id.indexOf("-U") + 2)) + 1;
 }
 
+function specialRole(id) {
+  const bank = bankOfUltima(id);
+  const role = SPECIAL_ROLES[replay.meta.brains[bank]];
+  const lastNumber = Math.max(...replay.meta.ultimas.filter((other) => bankOfUltima(other) === bank).map(ultimaNumber));
+  return role && ultimaNumber(id) === lastNumber ? role : "";
+}
+
 function drawUltimas() {
   ultimaMarkers.forEach((marker) => marker.remove());
   ultimaMarkers.length = 0;
   replay.meta.ultimas.forEach((id, index) => {
+    const color = BANK_COLORS[bankOfUltima(id)];
+    const role = specialRole(id);
     const icon = L.divIcon({
-      className: "ultima-icon",
-      html: '<div class="dot" style="background:' + BANK_COLORS[bankOfUltima(id)] + '">' + ultimaNumber(id) + "</div>" +
+      className: "ultima-icon " + role,
+      html: '<div class="dot" style="background:' + color + ";--glow:" + color + '"><span>' +
+            (role === "hunter" ? "" : ultimaNumber(id)) + "</span></div>" +
             '<div class="bars"><span class="bar hp"><i></i></span><span class="bar ammo"><i></i></span>' +
             '<span class="bar cargo"><i></i></span></div>',
       iconSize: [24, 36],
@@ -333,6 +380,7 @@ async function loadReplay(name) {
   try {
     replay = await fetchJson("/api/replays/" + encodeURIComponent(name));
     const meta = replay.meta;
+    BANK_COLORS = bankColors(meta.brains);
     drawRoads(await roadLines(meta.size_m));
     drawLayout(meta);
     drawUltimas();
@@ -341,20 +389,31 @@ async function loadReplay(name) {
     setUpPanels();
     timeSlider.max = lastFrame();
     showTime(0);
-    summary.textContent = "Layout seed " + meta.layout_seed + ", " + meta.size_m / 1000 + " km map";
+    summary.textContent = "Map seed " + meta.layout_seed + ", " + meta.size_m / 1000 + " km map";
   } catch (error) {
     summary.textContent = "Could not load " + name + ": " + error.message;
   }
 }
 
+function replayTitle(name) {
+  // "layout_01_tactician_planner_strategist_hunter_convoy" becomes
+  // "Map 1: Tactician, Planner, Strategist, Hunter, Convoy"
+  const parts = name.split("_");
+  if (parts[0] !== "layout" || parts.length < 3) {
+    return name;
+  }
+  const brains = parts.slice(2).map((brain) => brain.charAt(0).toUpperCase() + brain.slice(1));
+  return "Map " + Number(parts[1]) + ": " + brains.join(", ");
+}
+
 async function start() {
   const names = await fetchJson("/api/replays");
   if (names.length === 0) {
-    summary.textContent = "No replays yet. Make one with: python -m app.make_replay --layout 1";
+    summary.textContent = "No games saved yet. Make one with: python -m app.make_replay --layout 1";
     return;
   }
   for (const name of names) {
-    picker.add(new Option(name, name));
+    picker.add(new Option(replayTitle(name), name));
   }
   picker.addEventListener("change", () => loadReplay(picker.value));
   setUpControls();

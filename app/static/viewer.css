@@ -1,295 +1,292 @@
-body {
-  margin: 0;
+/* Replay viewer: the map fills the window under the controls, the panels sit on the right.
+   Shares site.css (colours, fonts, menu). */
+
+body.viewer {
   height: 100vh;
+  height: 100svh;
   display: flex;
   flex-direction: column;
-  font-family: system-ui, sans-serif;
-  font-size: 14px;
-  color: #222;
-  background: #fff;
+  overflow: hidden;
+  font-size: 15px;
+  padding-top: var(--nav-height);
 }
 
-header {
+.viewer h2 {
+  font-family: var(--text);
+  font-weight: 500;
+  font-size: 15px;
+  color: var(--chrome);
+  margin: 0 0 10px;
+}
+
+.hint { color: var(--steel-dim); font-size: 13px; margin: 0 0 8px; }
+
+/* Controls */
+
+#controls {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 8px 16px;
-  border-bottom: 1px solid #ddd;
+  gap: 18px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: #000;
+  flex-wrap: wrap;
 }
 
-h1 {
-  margin: 0;
-  font-size: 20px;
+#controls label { display: flex; align-items: center; gap: 10px; color: var(--steel); }
+
+select {
+  background: var(--panel);
+  color: var(--chrome);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 14px;
+  max-width: 300px;
 }
 
-h2 {
-  margin: 16px 0 8px;
-  font-size: 15px;
-}
+#play { min-width: 96px; justify-content: center; padding: 9px 20px; }
 
-main {
-  flex: 1;
-  display: flex;
-  min-height: 0;
-}
+#time { flex: 1; min-width: 160px; accent-color: var(--ice); }
 
-#map {
-  flex: 1;
-}
+#clock { min-width: 190px; color: var(--chrome); font-variant-numeric: tabular-nums; }
+
+main { flex: 1; display: flex; min-height: 0; }
+
+#map { flex: 1; background: #05070a; }
 
 aside {
-  width: 340px;
-  padding: 0 16px;
+  width: 370px;
+  padding: 18px 20px 28px;
   overflow-y: auto;
-  border-left: 1px solid #ddd;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+  display: grid;
+  gap: 26px;
+  align-content: start;
 }
 
-aside ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+aside ul { list-style: none; margin: 0; padding: 0; }
+
+aside li { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+
+.button.small { padding: 6px 14px; font-size: 13px; margin-bottom: 8px; }
+
+@media (max-width: 900px) {
+  body.viewer { height: auto; overflow: auto; }
+  main { flex-direction: column; }
+  #map { height: 70vh; flex: none; }
+  aside { width: auto; border-left: 0; border-top: 1px solid var(--line); }
 }
 
-aside li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
+/* Banks */
+
+#legend li { gap: 12px; margin-bottom: 8px; }
+
+#legend .face { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--bank); }
+
+#legend .no-face {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid var(--bank);
+  display: grid;
+  place-items: center;
+  color: var(--bank);
 }
 
-.swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-}
+#legend .bank-name { color: var(--bank); }
+
+#legend .bank-number { color: var(--steel-dim); font-size: 13px; }
+
+.cash { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--chrome); }
+
+.chart-box { position: relative; height: 170px; margin-top: 6px; }
+
+#events, #decisions { max-height: 280px; overflow-y: auto; font-size: 13px; color: #c5cad1; }
+
+#events li, #decisions li { align-items: flex-start; margin-bottom: 6px; line-height: 1.45; }
+
+.swatch { flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; }
+
+details summary { cursor: pointer; color: var(--steel); }
+
+details[open] summary { margin-bottom: 12px; }
+
+/* Map key */
+
+.symbols li { font-size: 13px; color: #c5cad1; }
 
 .symbol {
   display: inline-block;
+  flex-shrink: 0;
   width: 12px;
   height: 12px;
-  border: 2px solid #222;
+  border: 2px solid var(--chrome);
 }
 
-.symbol.vault {
-  width: 14px;
-  height: 14px;
-  background: #888;
-}
+.symbol.vault { width: 16px; height: 16px; border-radius: 50%; background: #333; }
 
-.symbol.atm {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border-color: #fff;
-  background: #888;
-  box-shadow: 0 0 0 1px #222;
-}
+.symbol.atm { width: 9px; height: 9px; border-radius: 50%; border: 2px solid #000; background: var(--steel); box-shadow: 0 0 0 1px var(--steel); }
+
+.symbol.shop { background: var(--chrome); transform: rotate(45deg); width: 10px; height: 10px; }
 
 .symbol.ultima {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
-  background: #888;
-  color: #fff;
+  border-width: 1.5px;
+  border-color: #000;
+  background: var(--steel);
+  color: #000;
   font-size: 10px;
-  font-weight: bold;
+  font-weight: 700;
   text-align: center;
-  line-height: 14px;
+  line-height: 12px;
 }
 
-.symbol.bar {
-  width: 18px;
-  height: 4px;
-  border: none;
-}
+.symbol.bar { width: 18px; height: 4px; border: none; }
 
-.symbol.shot {
-  width: 18px;
-  height: 0;
-  border: none;
-  border-top: 3px solid #222;
-}
+.symbol.shot { width: 18px; height: 0; border: none; border-top: 3px solid var(--chrome); }
 
-.symbol.shot.miss {
-  border-top: 2px dashed #222;
-}
+.symbol.shot.miss { border-top: 2px dashed var(--chrome); }
 
 .symbol.dead {
-  width: 12px;
-  height: 12px;
   border: none;
-  background: #999;
+  background: var(--steel-dim);
   clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%);
 }
 
-.symbol.shop {
-  background: #fff;
-  transform: rotate(45deg);
+/* Map pieces drawn by viewer.js */
+
+.leaflet-container { font-family: var(--text); background: #05070a; }
+
+.leaflet-tooltip { background: rgba(5, 7, 10, 0.94); color: var(--chrome); border: 1px solid var(--line); box-shadow: none; }
+
+.leaflet-tooltip-top::before { border-top-color: var(--line); }
+
+.leaflet-control-layers, .leaflet-bar a, .leaflet-control-scale-line {
+  background: rgba(5, 7, 10, 0.9) !important;
+  color: var(--chrome) !important;
+  border-color: var(--line) !important;
 }
 
-/* Map symbols drawn by viewer.js */
+.leaflet-control-attribution { background: rgba(0, 0, 0, 0.6) !important; color: var(--steel-dim); }
 
-.vault-icon div {
-  width: 22px;
-  height: 22px;
-  border: 2px solid #222;
-  color: #fff;
-  font-weight: bold;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.leaflet-control-attribution a { color: var(--steel); }
+
+.vault-icon .vault-face {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--bank);
+  box-shadow: 0 0 14px var(--bank);
+  background: #000 center / cover no-repeat;
+  display: grid;
+  place-items: center;
+  color: var(--bank);
+  font-weight: 600;
+}
+
+.vault-icon .vault-number {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #000;
+  border: 1px solid var(--bank);
+  color: var(--chrome);
+  font-size: 11px;
+  display: grid;
+  place-items: center;
 }
 
 .shop-icon div {
   width: 14px;
   height: 14px;
-  border: 2px solid #222;
-  background: #fff;
+  border: 2px solid #000;
+  background: var(--chrome);
   transform: rotate(45deg);
+  box-shadow: 0 0 10px rgba(232, 235, 239, 0.6);
 }
 
 .ultima-icon .dot {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   margin: 0 auto;
-  border: 2px solid #222;
+  border: 1.5px solid #000;
   border-radius: 50%;
-  color: #fff;
+  color: #000;
   font-size: 10px;
-  font-weight: bold;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 0 8px var(--glow);
 }
 
-/* Three small bars under each Ultima: HP, ammo, cargo */
-.ultima-icon .bars {
-  margin-top: 2px;
+/* The Hunter's hunter: a spiked star. The Convoy's courier: a diamond. */
+.ultima-icon.hunter .dot, .symbol.hunter-mark {
+  width: 21px;
+  height: 21px;
+  margin-top: -3px;
+  border: none;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
 }
+
+.symbol.hunter-mark { background: var(--hunter); }
+
+.ultima-icon.courier .dot, .symbol.courier-mark {
+  width: 17px;
+  height: 17px;
+  margin-top: -1px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  border: 1.5px solid #fff;
+}
+
+.ultima-icon.courier .dot span { transform: rotate(-45deg); }
+
+.symbol.courier-mark { background: var(--convoy); border-color: #fff; }
+
+.ultima-icon .bars { margin-top: 2px; }
 
 .ultima-icon .bar {
   display: block;
   width: 24px;
   height: 4px;
   margin-bottom: 1px;
-  background: rgba(0, 0, 0, 0.35);
-  outline: 1px solid #fff;
+  background: rgba(255, 255, 255, 0.12);
+  outline: 1px solid rgba(0, 0, 0, 0.9);
 }
 
-.ultima-icon .bar i {
-  display: block;
-  height: 100%;
-}
+.ultima-icon .bar i { display: block; height: 100%; }
 
-.ultima-icon .hp i,
-.symbol.bar.hp {
-  background: #2ecc40;
-}
+.ultima-icon .hp i, .symbol.bar.hp { background: #4be07f; }
 
-.ultima-icon .hp.low i {
-  background: #e74c3c;    /* at or below the flee level */
-}
+.ultima-icon .hp.low i { background: #ff5a4e; }   /* at or below the flee level */
 
-.ultima-icon .ammo i,
-.symbol.bar.ammo {
-  background: #111;
-}
+.ultima-icon .ammo i, .symbol.bar.ammo { background: #dfe3e8; }
 
-.ultima-icon .cargo i,
-.symbol.bar.cargo {
-  background: #f1c40f;
-}
+.ultima-icon .cargo i, .symbol.bar.cargo { background: #ffd23f; }
 
-/* A dead Ultima: a grey cross where it died, until it respawns */
+/* A destroyed Ultima: a grey cross where it died, until it is rebuilt */
 .ultima-icon.dead .dot {
-  background: #999 !important;
-  color: #999;
-  border-color: #555;
+  background: var(--steel-dim) !important;
+  color: transparent;
+  border-color: transparent;
   border-radius: 0;
+  transform: none;
+  box-shadow: none;
   clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%);
 }
 
-.ultima-icon.dead .bars {
-  display: none;
-}
-
-/* Playback controls */
-
-#controls {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 8px 16px;
-  border-bottom: 1px solid #ddd;
-}
-
-#play {
-  width: 70px;
-}
-
-#time {
-  flex: 1;
-}
-
-#clock {
-  width: 190px;
-  font-variant-numeric: tabular-nums;
-}
-
-.hint {
-  color: #666;
-}
-
-/* Side panels drawn by panels.js */
-
-.cash {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-}
-
-.chart-box {
-  position: relative;
-  height: 180px;
-}
-
-#events {
-  max-height: 260px;
-  overflow-y: auto;
-  font-size: 12px;
-}
-
-#events li {
-  margin-bottom: 3px;
-}
-
-#decisions {
-  max-height: 320px;
-  overflow-y: auto;
-  font-size: 12px;
-}
-
-#decisions li {
-  align-items: flex-start;
-  margin-bottom: 4px;
-}
-
-#why-hint {
-  margin: 0 0 6px;
-  font-size: 12px;
-}
-
-#why-all {
-  margin-bottom: 6px;
-}
+.ultima-icon.dead .bars { display: none; }
 
 /* The Ultima whose decisions the Why panel shows */
-.ultima-icon.selected .dot {
-  box-shadow: 0 0 0 3px #fff, 0 0 0 5px #222;
-}
-
-#decisions .swatch,
-#events .swatch {
-  flex-shrink: 0;
-  width: 10px;
-  height: 10px;
-}
+.ultima-icon.selected .dot { outline: 2px solid #fff; outline-offset: 3px; }

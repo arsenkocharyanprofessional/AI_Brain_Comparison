@@ -1,0 +1,152 @@
+/* Results page */
+
+.results-head {
+  display: grid;
+  gap: 22px;
+  padding-top: calc(var(--nav-height) + clamp(56px, 10vh, 110px));
+  padding-bottom: 32px;
+}
+
+.block {
+  display: grid;
+  gap: 32px;
+  padding-block: clamp(64px, 9vh, 100px);
+  border-top: 1px solid var(--line);
+}
+
+.results-head + .block { border-top: 0; }
+
+.block-head { display: grid; gap: 16px; align-content: start; }
+
+.answer { font-size: clamp(18px, 1.6vw, 21px); color: #c9ced5; max-width: 62ch; }
+
+.split { grid-template-columns: minmax(260px, 0.8fr) 1.6fr; gap: 48px; align-items: start; }
+
+@media (max-width: 960px) {
+  .split { grid-template-columns: 1fr; gap: 28px; }
+}
+
+.chart-card {
+  display: grid;
+  gap: 24px;
+  padding: clamp(20px, 3vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  min-width: 0;
+}
+
+.chart-card.compact { padding: 22px; gap: 18px; }
+
+.chart-title { display: grid; gap: 6px; }
+
+.chart-title h3 { font-family: var(--text); font-weight: 500; font-size: 17px; }
+
+.chart-title .muted { font-size: 14px; }
+
+.face {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+
+/* Interval rows */
+
+.intervals { display: grid; gap: 6px; }
+
+.interval-row, .interval-axis, .bar-row {
+  display: grid;
+  grid-template-columns: 170px 1fr 72px;
+  align-items: center;
+  gap: 16px;
+  min-height: 46px;
+}
+
+.interval-label { display: flex; align-items: center; gap: 12px; font-size: 17px; }
+
+.interval-track { position: relative; height: 30px; }
+
+.interval-track .zero { position: absolute; top: -6px; bottom: -6px; width: 1px; background: var(--steel-dim); }
+
+.interval-track .range {
+  position: absolute;
+  top: 50%;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: var(--brain);
+  opacity: 0.55;
+}
+
+.interval-track .mean {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: var(--brain);
+  box-shadow: 0 0 0 3px var(--panel), 0 0 16px var(--brain);
+}
+
+.interval-value { text-align: right; font-size: 17px; }
+
+.interval-axis { min-height: 24px; color: var(--steel-dim); font-size: 13px; }
+
+.interval-axis .ticks { position: relative; height: 18px; }
+
+.interval-axis .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+
+.sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+
+.intervals.small .interval-row { grid-template-columns: 42px 1fr 56px; min-height: 36px; gap: 10px; }
+
+.intervals.small .interval-label .brain-name { display: none; }
+
+.intervals.small .interval-value { font-size: 15px; }
+
+@media (max-width: 1060px) {
+  .sizes { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 600px) {
+  .interval-row, .interval-axis, .bar-row { grid-template-columns: 42px 1fr 60px; gap: 10px; }
+  .interval-label .brain-name { display: none; }
+}
+
+/* Lines over the week */
+
+.line-box { position: relative; height: 380px; }
+
+/* Who robs whom */
+
+.matrix td { min-width: 92px; text-align: center; font-size: 16px; }
+
+.matrix td.self { color: var(--steel-dim); }
+
+.matrix th[scope="row"] { font-weight: 400; }
+
+.matrix th[scope="row"], #all-numbers td:first-child { display: flex; align-items: center; gap: 12px; }
+
+.matrix thead th { text-align: center; }
+
+.matrix thead th:first-child { text-align: left; color: var(--steel-dim); font-weight: 400; }
+
+/* Thinking bars */
+
+.bars { display: grid; gap: 6px; }
+
+.bar-track { height: 12px; border-radius: 6px; background: #15181d; overflow: hidden; }
+
+.bar-track span { display: block; height: 100%; border-radius: 6px; }
+
+/* Full table */
+
+#all-numbers thead th button { color: var(--steel); }
+
+#all-numbers thead th[aria-sort="ascending"] button,
+#all-numbers thead th[aria-sort="descending"] button { color: var(--chrome); }
+
+.method-link { margin-top: 8px; }

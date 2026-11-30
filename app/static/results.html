@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Results · Vault Wars</title>
+  <link rel="icon" href="img/star.webp">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="results.css">
+</head>
+<body data-nav="solid">
+  <main>
+    <header class="page results-head">
+      <h1 class="rise">Results</h1>
+      <p class="lead rise later">150 games: 30 maps of Yerevan, each played 5 times so every brain sits in every vault once. Every number here is an average over those games, never a single game.</p>
+    </header>
+
+    <section class="page block" aria-labelledby="answer-title">
+      <div class="block-head">
+        <h2 id="answer-title">Which brain ends the week richest?</h2>
+        <p class="answer" id="answer">Loading the results...</p>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">
+          <h3>Cash a week compared with the average bank of the same game</h3>
+          <p class="muted">Dot: the average over 150 games. Line: the 95 percent range where the true average most likely lies. Right of the centre line means richer than average.</p>
+        </div>
+        <div class="intervals" id="overall"></div>
+      </div>
+    </section>
+
+    <section class="page block" aria-labelledby="size-title">
+      <div class="block-head">
+        <h2 id="size-title">Does a crowded map change the answer?</h2>
+        <p class="answer" id="size-answer"></p>
+      </div>
+      <div class="sizes" id="sizes"></div>
+    </section>
+
+    <section class="page block split" aria-labelledby="day-title">
+      <div class="block-head">
+        <h2 id="day-title">How the gap builds up</h2>
+        <p class="answer">The gaps grow a little every day. No brain wins the week with one lucky day.</p>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">
+          <h3>Cash compared with the game average, at the end of each day</h3>
+          <p class="muted">Hover a point for the exact value.</p>
+        </div>
+        <div class="line-box"><canvas id="by-day" aria-label="Line chart of each brain's cash compared with the game average at the end of each day"></canvas></div>
+      </div>
+    </section>
+
+    <section class="page block split" aria-labelledby="rob-title">
+      <div class="block-head">
+        <h2 id="rob-title">Who robs whom</h2>
+        <p class="answer" id="rob-answer"></p>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">
+          <h3>Cash taken per game: the row's brain robs the column's brain</h3>
+          <p class="muted">Brighter means more. Loot comes only from kills, so it counts cash taken from an Ultima the robber destroyed.</p>
+        </div>
+        <div class="table-wrap"><table class="matrix" id="matrix"></table></div>
+      </div>
+    </section>
+
+    <section class="page block split" aria-labelledby="think-title">
+      <div class="block-head">
+        <h2 id="think-title">What the thinking costs</h2>
+        <p class="answer" id="think-answer"></p>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">
+          <h3>Seconds of thinking per week, for one bank</h3>
+          <p class="muted">Average over 150 games, measured while 4 games ran at once.</p>
+        </div>
+        <div class="bars" id="thinking"></div>
+      </div>
+    </section>
+
+    <section class="page block" aria-labelledby="table-title">
+      <div class="block-head">
+        <h2 id="table-title">Every number, per brain</h2>
+        <p class="muted">Averages per game. Click a column title to sort by it.</p>
+      </div>
+      <div class="table-wrap"><table id="all-numbers"></table></div>
+      <p class="method-link muted">How the games were set up, what each number means and how the tests work: <a href="method.html">Method</a>.</p>
+    </section>
+  </main>
+  <script src="vendor/chartjs/chart.umd.js"></script>
+  <script src="site.js"></script>
+  <script src="results.js"></script>
+</body>
+</html>

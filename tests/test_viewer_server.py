@@ -2,9 +2,11 @@
 
 import gzip
 import json
+import re
 import threading
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import pytest
 
@@ -53,10 +55,49 @@ def test_unknown_or_outside_names_are_refused(server_url, name):
     assert error.value.code == 404
 
 
-def test_serves_the_viewer_page(server_url):
+def test_serves_the_home_page_and_the_viewer(server_url):
     headers, body = fetch(server_url + "/")
     assert headers["Content-Type"].startswith("text/html")
-    assert b"Vault Wars replay viewer" in body
+    assert b"<title>Vault Wars</title>" in body
+    _, viewer = fetch(server_url + "/replay.html")
+    assert b'id="replay-picker"' in viewer
+
+
+SITE_PAGES = ["index.html", "brains.html", "brain.html", "replay.html", "results.html", "method.html"]
+
+
+def local_files(text: str) -> set[str]:
+    """Files a page or script points to inside the site (no web addresses, no anchors)."""
+    found = set(re.findall(r'(?:src|href)="([^"#?:]+)"', text))
+    found |= set(re.findall(r'"((?:img|data|vendor)/[^"]+\.(?:webp|json|js|css))"', text))
+    # Paths built in a script from pieces ("img/face-" + name) are left out; plain ones only.
+    return {path for path in found if re.fullmatch(r"[\w./-]+", path)}
+
+
+def test_every_file_the_site_points_to_exists(server_url):
+    """Each page, and everything its HTML and scripts load, is served (a broken picture would fail here)."""
+    checked = set()
+    to_check = list(SITE_PAGES)
+    while to_check:
+        path = to_check.pop()
+        if path in checked:
+            continue
+        checked.add(path)
+        _, body = fetch(server_url + "/" + path)   # raises on a 404
+        if path.endswith((".html", ".js")):
+            to_check.extend(local_files(body.decode("utf-8")) - checked)
+    for brain in ("planner", "hunter", "tactician", "strategist", "convoy"):   # built in script from the name
+        fetch(server_url + "/img/face-" + brain + ".webp")
+    assert "data/results.json" in checked
+
+
+def test_results_file_has_every_brain():
+    results = json.loads((Path(__file__).resolve().parent.parent / "app" / "static" / "data" / "results.json").read_text())
+    brains = {"Planner", "Hunter", "Tactician", "Strategist", "Convoy"}
+    for part in ("vault_vs_game", "who_robs_whom", "thinking_seconds", "cash_by_day"):
+        assert set(results[part]) == brains
+    for size in results["map_size"].values():
+        assert brains <= set(size)
 
 
 def test_replay_file_name():
