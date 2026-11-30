@@ -13,14 +13,18 @@ import argparse
 from pathlib import Path
 
 from brains.attacker import Attacker
+from brains.convoy import Convoy
 from brains.greedy import Greedy
+from brains.hunter import Hunter
 from brains.planner import Planner
+from brains.strategist import Strategist
+from brains.tactician import Tactician
 from engine import rules
 from engine.replay import Recorder
 from engine.runner import play_game
 from engine.state import create_state_from_file
 
-BRAINS = {"Planner": Planner, "Greedy": Greedy, "Attacker": Attacker}  # Attacker: test brain only
+BRAINS = {"Planner": Planner, "Greedy": Greedy, "Hunter": Hunter, "Tactician": Tactician, "Strategist": Strategist, "Convoy": Convoy, "Attacker": Attacker}  # Attacker: test brain only
 LAYOUT_NUMBERS = range(1, 31)  # the 30 saved layouts in data/layouts
 REPLAYS_DIR = Path(__file__).resolve().parent.parent / "data" / "replays"
 
@@ -38,8 +42,18 @@ def make_replay(layout: int, brain_names: list[str], replays_dir: Path = REPLAYS
     play_game(state, brains, recorder)
     replays_dir.mkdir(parents=True, exist_ok=True)
     path = replays_dir / replay_file_name(layout, brain_names)
-    recorder.save(state, path)
+    recorder.save(state, path, replay_decisions(brains))
     return path
+
+
+def replay_decisions(brains) -> list:
+    """Every bank's decisions, oldest first, with only what the viewer shows."""
+    entries = []
+    for brain in brains:
+        for decision in brain.decision_log():
+            entries.append({"day": decision["day"], "tick": decision["tick"], "ultima": decision["ultima"],
+                            "how": decision["how"], "text": decision["text"]})
+    return sorted(entries, key=lambda entry: (entry["day"], entry["tick"]))
 
 
 def main() -> None:

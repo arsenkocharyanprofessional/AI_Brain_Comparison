@@ -9,13 +9,13 @@ code, so an order that breaks the rules is a bug: the game stops with a
 clear error instead of quietly ignoring it.
 """
 
-from engine.actions import Buy, Collect, Move, Shoot
+from engine.actions import Buy, Collect, Handover, Move, Shoot
 from engine.game import play_week
 from engine.line_of_fire import targets_in_line_of_fire
 from engine.state import Bank, GameState
 from engine.view import bank_view, ultima_positions
 
-ALLOWED_ACTIONS = (Move, Collect, Shoot, Buy)
+ALLOWED_ACTIONS = (Move, Collect, Shoot, Buy, Handover)
 
 
 def check_orders(bank: Bank, orders: dict) -> None:
@@ -33,7 +33,9 @@ def check_orders(bank: Bank, orders: dict) -> None:
             unknown = [node for node in action.path if node not in bank.knowledge.streets]
             if unknown:
                 raise ValueError(f"{ultima_id} was sent to intersections on no known street: {unknown}")
-        # Collecting away from an own ATM is refused by engine/cash.py,
+        if isinstance(action, Handover) and action.receiver not in ultimas_by_id:
+            raise ValueError(f"{ultima_id} tried to hand cash to {action.receiver}, which is not its teammate")
+        # Collecting away from an own ATM and a handover out of range are refused by engine/cash.py,
         # a shot that breaks the rules by engine/shooting.py, and a purchase
         # that breaks them by engine/shop.py.
 

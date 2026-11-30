@@ -50,11 +50,11 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 * [x] GATE B: fights happen often enough to matter (count them per game). Done with Arsen: drive and shoot, 30 damage, flee at 40, ring unchanged (numbers in CLAUDE.md Report notes).
 
 ## Stage 6: Smart brains (one at a time, each ends with a test game vs 4 Planners)
-* [ ] 6.1 Hunter: target prediction, interception with A*, expected value attack check.
-* [ ] 6.2 Tactician: Expectimax with chance nodes, 2 vs 2 help, node limit.
-* [ ] 6.3 Strategist: Bayesian strength per bank, A* cost penalty, payoff tables, Friday boldness.
-* [ ] 6.4 Convoy: courier transfers, meeting points, escorts, cash rescue.
-* [ ] 6.5 Decision log with reasons for every brain. Done when: the viewer shows why an Ultima did what it did.
+* [x] 6.1 Hunter: target prediction, interception with A*, expected value attack check.
+* [x] 6.2 Tactician: Expectimax with chance nodes, 2 vs 2 help, node limit.
+* [x] 6.3 Strategist: Bayesian strength per bank, A* cost penalty, payoff tables, Friday boldness.
+* [x] 6.4 Convoy: courier transfers, meeting points, escorts, cash rescue. (Escorts moved to balancing, Arsen's choice.)
+* [x] 6.5 Decision log with reasons for every brain. Done when: the viewer shows why an Ultima did what it did. (Slow motion during shots left out for now, Arsen.)
 
 ## Stage 7: Balancing
 * [ ] 7.1 Self play: Planner in all 5 seats; seat results should be close.

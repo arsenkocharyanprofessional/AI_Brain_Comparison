@@ -262,6 +262,32 @@ aside li {
   margin-bottom: 3px;
 }
 
+#decisions {
+  max-height: 320px;
+  overflow-y: auto;
+  font-size: 12px;
+}
+
+#decisions li {
+  align-items: flex-start;
+  margin-bottom: 4px;
+}
+
+#why-hint {
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+
+#why-all {
+  margin-bottom: 6px;
+}
+
+/* The Ultima whose decisions the Why panel shows */
+.ultima-icon.selected .dot {
+  box-shadow: 0 0 0 3px #fff, 0 0 0 5px #222;
+}
+
+#decisions .swatch,
 #events .swatch {
   flex-shrink: 0;
   width: 10px;

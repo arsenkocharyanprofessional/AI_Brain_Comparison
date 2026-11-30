@@ -28,10 +28,14 @@ loses its trip, and its ATMs go back to the pool.
 Shopping (brains/shopping.py) comes next: a free Ultima at the vault may
 drive to a shop and buy speed or cargo when the shared buy rule says it
 pays off before Friday. Shopping Ultimas are left out of planning too.
+
+Each of these everyday decisions is written to the decision log with its
+reason (brains/decision_log.py), once when it starts, for the replay viewer.
 """
 
 from brains.assignment import AtmProblem, Worker, assign_atms
 from brains.base import Brain
+from brains.decision_log import DecisionLog, merged
 from brains.driving import Driver, standing_at
 from brains.exploration import FrontierExplorer, heading_to
 from brains.fighting import FightRule, add_shots, living_only, without
@@ -66,8 +70,9 @@ class Planner(Brain):
         self.learner = FillRateLearner()
         self.explorer = FrontierExplorer()
         self.driver = Driver()
+        self.everyday_log = DecisionLog()   # trips, exploring, shopping, fleeing ... (step 6.5)
         self.fight = self.make_fight_rule()
-        self.shopper = Shopper(self.driver, UPGRADE_VALUES)
+        self.shopper = Shopper(self.driver, UPGRADE_VALUES, self.everyday_log)
         self.trips = {}             # Ultima id -> ATMs still to visit; [] means driving home
         self.day = None
         self.own_atms_known = 0
@@ -79,6 +84,10 @@ class Planner(Brain):
     def make_fight_rule(self) -> FightRule:
         return FightRule(self.driver)
 
+    def decision_log(self) -> list:
+        # Brains built on the Planner keep their own decisions (attacks, meetings ...) in self.decisions.
+        return merged(self.everyday_log.entries, getattr(self, "decisions", []))
+
     # Each tick
 
     def decide(self, view) -> dict:
@@ -88,20 +97,49 @@ class Planner(Brain):
         self.forget_the_dead(view)
         view = living_only(view)
         fight_orders = self.fight.orders(view)
+        self.log_fight_rule(view, fight_orders)
         for ultima_id in self.fight.leaving_work:
             self.stop_work(ultima_id)
-        calm = without(view, fight_orders)
+        orders = self.work_orders(without(view, fight_orders))
+        add_shots(orders, self.fight.shots)     # shooting back while driving on
+        orders.update(fight_orders)
+        self.everyday_log.end_tick()
+        return orders
+
+    def work_orders(self, calm) -> dict:
+        """Shopping, trips, exploring and waiting for the Ultimas the fight rule left alone.
+
+        Brains built on the Planner add their personality here.
+        """
         free = {u.id for u in calm.ultimas if u.id not in self.trips and not self.is_scout(calm, u)}
         shop_orders = self.shopper.orders(calm, free)
         orders = self.plan_orders(without(calm, shop_orders))
         orders.update(shop_orders)
-        add_shots(orders, self.fight.shots)     # shooting back while driving on
-        orders.update(fight_orders)
         return orders
+
+    def log_fight_rule(self, view, fight_orders) -> None:
+        """Log fleeing, repairing and shooting back (a brain's own fight moves log themselves)."""
+        for ultima in view.ultimas:
+            at_vault = standing_at(ultima, view.vault_node)
+            taken_over = ultima.id in fight_orders
+            if taken_over and self.fight.must_flee(ultima) and not at_vault:
+                if ultima.ammo == 0:
+                    why = "no ammo left"
+                else:
+                    why = f"HP {ultima.hp}, it flees at {self.fight.flee_hp} or below"
+                self.everyday_log.record(view, ultima.id, "flees home", why)
+            elif taken_over and at_vault and ultima.hp < rules.MAX_HP:
+                self.everyday_log.record(view, ultima.id, "repairs at the vault",
+                                         f"HP {ultima.hp} of {rules.MAX_HP}")
+            elif ultima.id in self.fight.shots:
+                enemy = self.fight.shots[ultima.id]
+                self.everyday_log.record(view, ultima.id, "shoots back",
+                                         f"{enemy} shot at it and is in line of fire", about=enemy)
 
     def forget_the_dead(self, view) -> None:
         for ultima in view.ultimas:
             if ultima.respawn_left > 0:
+                self.everyday_log.forget(ultima.id)
                 self.trips.pop(ultima.id, None)   # its ATMs go back to the pool
                 self.explorer.forget(ultima.id)
                 self.fight.forget(ultima.id)
@@ -126,14 +164,31 @@ class Planner(Brain):
         free = {ultima.id for ultima in view.ultimas if ultima.id not in self.trips}
         exploring = self.explorer.orders(view, free)
         for ultima in view.ultimas:
-            if ultima.id in free:
-                # Nothing left to explore: wait at the vault.
-                orders[ultima.id] = exploring.get(ultima.id) or self.go_home(view, ultima)
+            if ultima.id not in free:
+                continue
+            move = exploring.get(ultima.id)
+            if move is not None:
+                self.log_exploring(view, ultima)
+                orders[ultima.id] = move
+            else:
+                self.everyday_log.record(view, ultima.id, "waits at the vault",
+                                         "no trip worth driving and nothing left to explore")
+                orders[ultima.id] = self.go_home(view, ultima)
         return orders
+
+    def log_exploring(self, view, ultima) -> None:
+        if self.is_scout(view, ultima):
+            found = len(self.learner.low)
+            self.everyday_log.record(view, ultima.id, "scouts",
+                                     f"the bank has found {found} of its {ATMS_PER_BANK} ATMs")
+        else:
+            self.everyday_log.record(view, ultima.id, "explores",
+                                     "no trip worth driving now, and unknown streets remain")
 
     def start_day(self, view) -> None:
         """Every Ultima starts the day at the vault, so old trips are void."""
         self.day = view.day
+        self.everyday_log.new_day()
         self.scout_id = view.ultimas[-1].id   # fixed, even when it is dead or fighting
         self.trips.clear()
         self.last_plan_tick = None
@@ -166,12 +221,23 @@ class Planner(Brain):
             cash_then = min(rules.ATM_CAP, cash_now + self.learner.rate(atm))
             taken = min(cash_then, ultima.cargo_capacity - ultima.cargo)
             cargo_after = ultima.cargo + taken
+            why_home = "its trip is done"
             if not self.trip_fits(view, ultima, atm, cargo_after, stops):
                 self.drop_stops(ultima.id)
                 if not self.trip_fits(view, ultima, atm, cargo_after, []):
-                    continue  # even straight home would be late with this cash: leave it
+                    # even straight home would be late with this cash: leave it
+                    self.everyday_log.record(view, ultima.id, "leaves the cash at this ATM",
+                                    "it could not bring it home before the day ends")
+                    continue
+                if stops and cargo_after >= ultima.cargo_capacity - FULL_EPSILON:
+                    why_home = "its cargo is full"
+                elif stops:
+                    why_home = "the rest of its trip would end too late"
             self.learner.collected(view, atm, cash_left=cash_then - taken)
             orders[ultima.id] = Collect()
+            if not self.trips[ultima.id]:
+                self.everyday_log.record(view, ultima.id, "drives home",
+                                         f"{why_home}, carrying about {cargo_after:.0f} cash")
         return orders
 
     def trip_fits(self, view, ultima, here, cargo, stops) -> bool:
@@ -207,7 +273,8 @@ class Planner(Brain):
             return self.go_home(view, ultima)
         move = self.driver.move_to(view, ultima, stops[0])
         if move is None:
-            self.drop_stops(ultima.id)   # no known road there any more
+            self.drop_stops(ultima.id)
+            self.everyday_log.record(view, ultima.id, "drives home", "no known road to its next ATM")
             return self.go_home(view, ultima)
         return move
 
@@ -268,3 +335,13 @@ class Planner(Brain):
             if stops:
                 self.trips[ultima_id] = list(stops)
                 self.explorer.forget(ultima_id)
+                cash = sum(candidates[atm] for atm in stops)
+                ticks = assignment.trip_ticks[ultima_id]
+                self.everyday_log.record(view, ultima_id, "plans a trip",
+                                f"{count_text(len(stops), 'ATM')}, about {cash:.0f} cash expected, "
+                                f"home in about {ticks:.0f} ticks", about=tuple(stops))
+
+
+def count_text(count: int, thing: str) -> str:
+    """1 ATM, 3 ATMs."""
+    return f"{count} {thing}" if count == 1 else f"{count} {thing}s"

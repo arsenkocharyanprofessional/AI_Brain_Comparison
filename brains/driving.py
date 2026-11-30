@@ -6,7 +6,7 @@ the Ultima is no longer on its route (for example after the day end
 teleport home).
 """
 
-from brains.astar import astar
+from brains.astar import astar, street_length
 from brains.exploration import heading_to
 from engine.actions import Move
 
@@ -25,7 +25,9 @@ def meters_to_heading(view, ultima) -> float:
 
 
 class Driver:
-    def __init__(self):
+    def __init__(self, street_cost=street_length):
+        """street_cost: what a street costs to drive (brains/astar.py); the Strategist adds danger."""
+        self.street_cost = street_cost
         self.routes = {}            # Ultima id -> route (intersections) it follows
         self.search_nodes = 0       # thinking cost: A* nodes
 
@@ -34,7 +36,7 @@ class Driver:
         here = heading_to(ultima)
         route = self.routes.get(ultima.id)
         if route is None or route[-1] != goal or here not in route:
-            result = astar(view.known_map, here, goal)
+            result = astar(view.known_map, here, goal, self.street_cost)
             self.search_nodes += result.nodes_expanded
             if result.route is None:
                 self.routes.pop(ultima.id, None)

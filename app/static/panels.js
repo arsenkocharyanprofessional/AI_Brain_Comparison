@@ -1,14 +1,22 @@
 // The side panels that follow the replay's current tick: each bank's vault
-// cash (numbers and chart) and the list of events so far.
+// cash (numbers and chart), the brains' decisions with their reasons ("Why")
+// and the list of events so far.
 // Uses BANK_COLORS, DAY_NAMES, TICKS_PER_DAY and the replay from viewer.js.
 
 const cashCanvas = document.getElementById("cash-chart");
 const eventList = document.getElementById("events");
-const EVENTS_SHOWN = 50;  // newest first; older ones are still in the replay
+const decisionList = document.getElementById("decisions");
+const whyTitle = document.getElementById("why-title");
+const whyHint = document.getElementById("why-hint");
+const whyAllButton = document.getElementById("why-all");
+const EVENTS_SHOWN = 50;     // newest first; older ones are still in the replay
+const DECISIONS_SHOWN = 30;
 
 let cashChart = null;
-let cashPoints = [];   // per bank, the chart points of the whole week
-let eventFrames = [];  // per event, the first frame that shows it
+let cashPoints = [];      // per bank, the chart points of the whole week
+let eventFrames = [];     // per event, the first frame that shows it
+let decisionFrames = [];  // per decision, the first frame that shows it
+let selectedUltima = null;  // an Ultima id when one was clicked, else null (every Ultima)
 let shownFrame = null;
 
 // Vault cash
@@ -108,6 +116,7 @@ function eventText(event) {
   switch (event.type) {
     case "collect": return ultimaName(event.ultima) + " collected " + amount + " at an ATM";
     case "deliver": return ultimaName(event.ultima) + " delivered " + amount + " to its vault";
+    case "handover": return ultimaName(event.ultima) + " handed " + amount + " to " + ultimaName(event.receiver);
     case "day_end_loss": return ultimaName(event.ultima) + " lost " + amount + " still carried at day end";
     case "day_end": return "End of " + DAY_NAMES[event.day - 1];
     case "shot": return shotText(event);
@@ -124,13 +133,13 @@ function eventColor(event) {
   return ultima ? BANK_COLORS[bankOfUltima(ultima)] : "#888";
 }
 
-function countEventsUpTo(frame) {
-  // eventFrames is sorted, so a binary search finds the count quickly.
+function countUpTo(frames, frame) {
+  // How many entries already show at this frame. frames is sorted, so a binary search finds it quickly.
   let low = 0;
-  let high = eventFrames.length;
+  let high = frames.length;
   while (low < high) {
     const middle = Math.floor((low + high) / 2);
-    if (eventFrames[middle] <= frame) {
+    if (frames[middle] <= frame) {
       low = middle + 1;
     } else {
       high = middle;
@@ -139,20 +148,77 @@ function countEventsUpTo(frame) {
   return low;
 }
 
+function whenText(entry) {
+  return DAY_NAMES[entry.day - 1].slice(0, 3) + " " + (entry.tick + 1);
+}
+
+function listItem(color, text) {
+  const item = document.createElement("li");
+  const swatch = document.createElement("span");
+  swatch.className = "swatch";
+  swatch.style.background = color;
+  item.append(swatch, text);
+  return item;
+}
+
 function showEvents(frame) {
-  const count = countEventsUpTo(frame);
+  const count = countUpTo(eventFrames, frame);
   const newest = replay.events.slice(Math.max(0, count - EVENTS_SHOWN), count).reverse();
   eventList.innerHTML = "";
   for (const event of newest) {
-    const item = document.createElement("li");
-    const swatch = document.createElement("span");
-    swatch.className = "swatch";
-    swatch.style.background = eventColor(event);
-    const when = DAY_NAMES[event.day - 1].slice(0, 3) + " " + (event.tick + 1);
-    item.append(swatch, when + ": " + eventText(event));
-    eventList.append(item);
+    eventList.append(listItem(eventColor(event), whenText(event) + ": " + eventText(event)));
   }
 }
+
+// Why: the brains' decisions (brains/decision_log.py)
+
+function readableIds(text) {
+  // "B2-U3" becomes "Bank 3 Ultima 4", as everywhere else on screen.
+  return text.replace(/B(\d+)-U(\d+)/g, (_, bank, number) =>
+    "Bank " + (Number(bank) + 1) + " Ultima " + (Number(number) + 1));
+}
+
+function showDecisions(frame) {
+  const decisions = replay.decisions || [];  // replays made before step 6.5 have none
+  const count = countUpTo(decisionFrames, frame);
+  const newest = [];
+  for (let index = count - 1; index >= 0 && newest.length < DECISIONS_SHOWN; index--) {
+    if (selectedUltima === null || decisions[index].ultima === selectedUltima) {
+      newest.push(decisions[index]);
+    }
+  }
+  decisionList.innerHTML = "";
+  for (const decision of newest) {
+    const color = BANK_COLORS[bankOfUltima(decision.ultima)];
+    let text = decision.text;
+    if (selectedUltima !== null) {
+      text = text.replace(selectedUltima + " ", "");  // its name is already in the title
+    }
+    decisionList.append(listItem(color, whenText(decision) + ": " + readableIds(text)));
+  }
+  if (decisions.length === 0) {
+    decisionList.append(listItem("#888", "This replay has no decisions. Make it again with app.make_replay."));
+  }
+}
+
+function selectUltima(id) {
+  // Clicking the selected Ultima again shows every Ultima again.
+  selectedUltima = id === selectedUltima ? null : id;
+  if (selectedUltima === null) {
+    whyTitle.textContent = "Why: every Ultima";
+  } else {
+    const bank = bankOfUltima(selectedUltima);
+    whyTitle.textContent = "Why: " + readableIds(selectedUltima) + " (" + replay.meta.brains[bank] + ")";
+  }
+  whyHint.hidden = selectedUltima !== null;
+  whyAllButton.hidden = selectedUltima === null;
+  markSelectedUltima(selectedUltima);  // viewer.js
+  if (shownFrame !== null) {
+    showDecisions(shownFrame);
+  }
+}
+
+whyAllButton.addEventListener("click", () => selectUltima(null));
 
 // Called by viewer.js
 
@@ -162,8 +228,10 @@ function setUpPanels() {
   }
   cashPoints = replay.meta.brains.map((_, bank) => cashChangePoints(replay.frames, bank));
   eventFrames = replay.events.map(eventFrame);
+  decisionFrames = (replay.decisions || []).map(eventFrame);
   cashChart = makeCashChart();
   shownFrame = null;
+  selectUltima(null);   // a new replay starts with every Ultima
 }
 
 function showPanels(frame) {
@@ -172,5 +240,6 @@ function showPanels(frame) {
   }
   shownFrame = frame;
   showCash(frame);
+  showDecisions(frame);
   showEvents(frame);
 }
