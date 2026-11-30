@@ -58,7 +58,7 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 
 ## Stage 7: Balancing
 * [ ] 7.1 Self play: Planner in all 5 seats; seat results should be close.
-* [ ] 7.2 Tune the open numbers (fight frequency, shop prices, thinking limit). Fights done with Arsen: 15 damage (seven hits kill), range 75 m, Strategist chase 40 ticks, shop drive counted one way (numbers in CLAUDE.md Report notes). Still open: armor, firepower and ammo worth under the new fights, a 9 week check of 15 against 17 damage, thinking limit.
+* [x] 7.2 Tune the open numbers (fight frequency, shop prices, thinking limit). Done with Arsen: 15 damage (seven hits kill), range 75 m, Strategist chase 40 ticks, shop drive counted one way, buying tables measured again (Hunter firepower 560); 17 damage tested, no proven gain (numbers in CLAUDE.md Report notes). Thinking limit stays 20000 nodes.
 * [ ] GATE C: rules frozen. No rule changes after this.
 
 ## Stage 8: Experiments
