@@ -39,15 +39,17 @@ from engine.actions import Collect, Shoot
 from engine.geometry import distance
 from engine.movement import speed_with_cargo
 
-CHASE_TICKS = 10              # Arsen's short chase; also how long the table's fights last
+CHASE_TICKS = 40              # how long it may follow a rival, and how long the table's fights last (10 until balancing)
 # First guess, measured in part 3: a street next to a bank that always
 # attacks and is as strong as us costs 3 times its length.
 ROUTE_DANGER_WEIGHT = 2.0
 WEEK_TICKS = rules.DAYS_PER_WEEK * rules.TICKS_PER_DAY
-# Armor tier 1, measured for the Tactician (part 3): +236 a week for the
-# bank against about 4 attacks a week, so about 59 / 4 for one Ultima for
-# each attack a week on the bank.
-ARMOR_WORTH_PER_WEEKLY_ATTACK = 236 / 4 / 4
+# Armor tier 1, measured for the Strategist at balancing (all 5 brains, 45
+# weeks, every Ultima given it from Monday): +68 a week per Ultima (measuring
+# error 31) while rivals attacked the bank 2.7 times a week, so about 25 for
+# one Ultima for each attack a week on the bank (59 / 4 at part 3, measured
+# for the Tactician with the Gate B fights).
+ARMOR_WORTH_PER_WEEKLY_ATTACK = 68 / 2.7
 # shortcut: the attack rate starts as if one quiet day had been watched
 # already, so one early attack does not buy armor for the whole bank.
 QUIET_START_TICKS = rules.TICKS_PER_DAY

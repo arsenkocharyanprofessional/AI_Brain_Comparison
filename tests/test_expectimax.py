@@ -5,7 +5,7 @@ import statistics
 
 import pytest
 
-from brains.expectimax import (Expectimax, Fighter, fight_over, play_tick, repair_cost,
+from brains.expectimax import (LEAF_GRID_M, Expectimax, Fighter, fight_over, play_tick, repair_cost,
                                rival_joint_moves, stand_and_shoot, volley_outcomes)
 from engine import rules
 from engine.actions import Shoot
@@ -15,6 +15,7 @@ from tests.test_expected_value import duel_at
 from tests.test_shooting import restart
 
 DEAD_TICKS_COST = rules.RESPAWN_TICKS       # an own Ultima dying costs its cargo plus 40 ticks
+ONE_HIT = rules.FIREPOWER - rules.ARMOR      # 15 damage: seven hits kill a fresh Ultima
 
 
 def own(x=0.0, hp=100, cargo=0.0, speed=35.0, reload_left=0, home_m=None, ammo=12, name="A0"):
@@ -35,17 +36,17 @@ def best_moves(fighters, depth=3):
 
 def test_chases_a_wounded_rival_fleeing_with_loot():
     # Two hits kill it, it carries heavy cash and drives away slower than us.
-    fighters = [own(), rival(40, hp=40, loot=270, speed=27, last_move="away")]
+    fighters = [own(), rival(40, hp=2 * ONE_HIT, loot=270, speed=27, last_move="away")]
     assert best_moves(fighters) == {"A0": "toward"}
 
 
 def test_does_not_chase_an_empty_rival():
-    fighters = [own(), rival(40, hp=40, loot=0, last_move="away")]
+    fighters = [own(), rival(40, hp=2 * ONE_HIT, loot=0, last_move="away")]
     assert best_moves(fighters)["A0"] != "toward"
 
 
 def test_runs_home_when_wounded_and_heavy_with_the_vault_close():
-    fighters = [own(hp=40, cargo=450, home_m=40), rival(30)]
+    fighters = [own(hp=2 * ONE_HIT, cargo=450, home_m=40), rival(30)]     # two hits from death
     plan = Expectimax(node_limit=10**9, max_depth=3).plan(fighters)
     assert plan.moves == {"A0": "away"}
     assert plan.option_values[("away",)] > plan.option_values[("hold",)] + 100
@@ -61,18 +62,18 @@ def test_a_teammate_in_range_makes_the_fight_worth_more():
 # The rules of one tick
 
 def test_one_sure_kill_by_hand():
-    # A rival 1 hit from death that cannot shoot back (reloading), 25 m away: hit chance 0.65.
-    fighters = (own(), rival(25, hp=30, loot=100, reload_left=1))
+    # A rival 1 hit from death that cannot shoot back (reloading), 25 m away.
+    fighters = (own(), rival(25, hp=ONE_HIT, loot=100, reload_left=1))
     outcomes = volley_outcomes(fighters)
     assert len(outcomes) == 2
     (hit_odds, after_hit, cash_hit), (miss_odds, after_miss, cash_miss) = outcomes
-    assert hit_odds == pytest.approx(0.65) and miss_odds == pytest.approx(0.35)
+    assert hit_odds == pytest.approx(hit_chance(25)) and miss_odds == pytest.approx(1 - hit_chance(25))
     assert cash_hit == 100 - rules.AMMO_PRICE and not after_hit[1].alive
     assert cash_miss == -rules.AMMO_PRICE and after_miss[0].ammo == 11
 
 
 def test_a_killer_that_dies_in_the_same_tick_loots_nothing():
-    fighters = (own(hp=30), rival(0, hp=30, loot=100))
+    fighters = (own(hp=ONE_HIT), rival(0, hp=ONE_HIT, loot=100))
     both_hit = volley_outcomes(fighters)[0]           # the first outcome: every shot hits
     chance, after, cash = both_hit
     assert chance == pytest.approx(0.9 * 0.9)
@@ -102,10 +103,50 @@ def test_the_rival_mostly_follows_the_default_fight_rule():
 # The leaf score: standing still and shooting
 
 def test_stand_and_shoot_by_hand():
-    # A rival that cannot shoot (no ammo) and dies to one hit: we shoot until we hit.
-    # V = p (100 - 1) + (1 - p)(V - 1), so V = 100 - 1 / p.
-    fighters = (own(), rival(25, hp=30, loot=100, ammo=0))
-    assert stand_and_shoot(fighters) == pytest.approx(100 - 1 / hit_chance(25))
+    # A rival that cannot shoot (no ammo) and dies to one hit: we shoot until we hit
+    # or our 12 shots are gone. Hit on shot k: 100 loot minus k shots; all miss: minus 12.
+    fighters = (own(), rival(25, hp=ONE_HIT, loot=100, ammo=0))
+    p, shots = hit_chance(25), rules.MAX_AMMO
+    expected = sum(p * (1 - p) ** (k - 1) * (100 - k) for k in range(1, shots + 1)) - (1 - p) ** shots * shots
+    assert stand_and_shoot(fighters) == pytest.approx(expected)
+
+
+def stand_and_shoot_from_the_tick_rules(fighters) -> float:
+    """The leaf score worked out slowly with the search's own tick rules (volley_outcomes)."""
+    still = tuple(f._replace(x=round(f.x / LEAF_GRID_M) * LEAF_GRID_M) for f in fighters)
+
+    def value(fighters):
+        if fight_over(fighters):
+            return -repair_cost(fighters)
+        total = all_miss = 0.0
+        for chance_1, after_1, cash_1 in volley_outcomes(fighters):
+            for chance_2, after_2, cash_2 in volley_outcomes(tick_on(after_1)):
+                end = tick_on(after_2)
+                if end == fighters:
+                    all_miss += chance_1 * chance_2
+                    total += chance_1 * chance_2 * (cash_1 + cash_2)
+                else:
+                    total += chance_1 * chance_2 * (cash_1 + cash_2 + value(end))
+        return -repair_cost(fighters) if all_miss > 1 - 1e-12 else total / (1 - all_miss)
+
+    def tick_on(fighters):
+        return tuple(f._replace(reload_left=max(0, f.reload_left - 1)) for f in fighters)
+
+    return value(still)
+
+
+def test_the_fast_leaf_score_follows_the_tick_rules():
+    rng = random.Random(1)
+    for _ in range(30):
+        n_ours, n_theirs = rng.choice([(1, 1), (2, 1), (1, 2), (2, 2)])
+        fighters = []
+        for k in range(n_ours + n_theirs):
+            make = own if k < n_ours else rival
+            fighter = make(rng.uniform(-40, 90), hp=rng.choice([15, 40, 70, 100]), ammo=rng.randint(0, 4),
+                           reload_left=rng.choice([0, 0, 1]), name=f"F{k}")
+            fighters.append(fighter._replace(at_stake=rng.uniform(0, 500), firepower=rng.choice([20, 25]),
+                                             safe=rng.random() < 0.05))
+        assert stand_and_shoot(fighters) == pytest.approx(stand_and_shoot_from_the_tick_rules(fighters), abs=1e-9)
 
 
 def chances(gap_m, their_reload):
@@ -136,7 +177,7 @@ def engine_duels(gap_m, together, games=600):
     return won / games, died / games
 
 
-@pytest.mark.parametrize("gap_m", [5, 25, 45])
+@pytest.mark.parametrize("gap_m", [5, 25, 45, 65])      # at 65 m about half the duels run out of ammo
 @pytest.mark.parametrize("together", [True, False])
 def test_stand_and_shoot_matches_engine_duels(gap_m, together):
     model_win, model_death = chances(gap_m, their_reload=0 if together else 1)

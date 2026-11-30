@@ -6,7 +6,7 @@ do, and the nearest teammate comes to help.
 
 A fight
 * starts when a rival shoots at an own Ultima, and lasts while that rival
-  is in sight and within range (50 m, straight line) of an own Ultima
+  is in sight and within range (75 m, straight line) of an own Ultima
   outside its vault's safe zone. Beyond that the search would say the
   fight is over too.
 * Fighters: the own Ultimas within range of the rival (at most 2, the one
@@ -36,7 +36,7 @@ defaults, its ammo is 12 minus the shots we saw it fire in this fight, it
 is ready to shoot unless it shot at us last tick, and its last move comes
 from how its distance to us changed.
 
-Buying: the Planner's table plus armor, measured in part 3 (see
+Buying: the Planner's table plus armor and firepower, measured at balancing (see
 TACTICIAN_UPGRADE_VALUES).
 
 Every decision is written to self.decisions with the cash value of each
@@ -63,14 +63,12 @@ from engine.movement import speed_with_cargo
 HELP_MAX_TICKS = 20           # a teammate further away than this does not come to help
 MAX_FIGHTERS_A_SIDE = 2
 HOLD_BAND_M = 3               # a rival that moved less than this towards or away from us held
-# What one more tier is worth per tick for one Ultima, measured in part 3
-# (experiments/tactician_check.py, 45 weeks against the Hunter, every Ultima
-# given the tier from Monday): armor tier 1 +236 a week for the bank, so
-# about 59 per Ultima (it keeps the Hunter's firepower tier 1 at 4 hits to
-# kill); firepower tier 1 +43 (measuring error 112), so nothing. At price
-# 100 the buy rule never buys armor against one Hunter; measure again with
-# all 5 brains, where two brains attack.
-TACTICIAN_UPGRADE_VALUES = {**UPGRADE_VALUES, "armor": (236 / 4 / 3000, 0.0, 0.0)}
+# What one more tier is worth per tick for one Ultima, measured at balancing
+# (all 5 brains, 45 weeks, every Ultima given the tier from Monday; CLAUDE.md
+# Report notes): armor tier 1 +51 a week per Ultima (measuring error 26),
+# firepower tier 1 +64 (26). Both below the price of 100, so the buy rule
+# does not buy them; kept so the table says what was measured.
+TACTICIAN_UPGRADE_VALUES = {**UPGRADE_VALUES, "armor": (51 / 3000, 0.0, 0.0), "firepower": (64 / 3000, 0.0, 0.0)}
 STREET_STEPS = 3              # intersections planned ahead when driving toward or away along the streets
 
 

@@ -41,7 +41,9 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import NamedTuple
 
+from brains.expected_value import hits_needed
 from brains.fighting import FLEE_HP
+from brains.payoffs import short_fight
 from brains.shopping import INCOME_PER_ULTIMA_TICK
 from engine import rules
 from engine.shooting import damage, hit_chance
@@ -139,10 +141,8 @@ def fight_over(fighters) -> bool:
 
 # One tick: shots, then driving, then reloading
 
-def volley_outcomes(fighters, count_ammo: bool = True) -> list[tuple[float, tuple, float]]:
+def volley_outcomes(fighters) -> list[tuple[float, tuple, float]]:
     """Every way this tick's shots can land: (chance, fighters after the shots, cash gained).
-
-    count_ammo: False keeps every fighter's ammo as it is (stand_and_shoot's shortcut).
 
     Deaths follow the engine: a dead rival's loot goes to us only if one of
     our Ultimas that hit it is still alive (a killer that dies loots nothing).
@@ -169,7 +169,7 @@ def volley_outcomes(fighters, count_ammo: bool = True) -> list[tuple[float, tupl
             new_hp = max(0, fighter.hp - damage_taken.get(fighter.id, 0))
             shot = fighter.id in fired
             after.append(fighter._replace(hp=new_hp,
-                                 ammo=fighter.ammo - (shot and count_ammo),
+                                 ammo=fighter.ammo - shot,
                                  reload_left=rules.RELOAD_TICKS if shot else fighter.reload_left))
         survivors = {f.id for f in after if f.alive}
         cash = -ammo_cost
@@ -259,46 +259,162 @@ def repair_cost(fighters) -> float:
 
 
 def standing_still(fighter: Fighter) -> Fighter:
-    """Only what matters once nobody moves, so equal positions share one cached score.
-
-    Ammo is kept only as "some" or "none" (see the shortcut in _stand_and_shoot).
-    """
-    return fighter._replace(x=round(fighter.x / LEAF_GRID_M) * LEAF_GRID_M, ammo=min(fighter.ammo, 1),
+    """Only what matters once nobody moves, so equal positions share one cached score."""
+    return fighter._replace(x=round(fighter.x / LEAF_GRID_M) * LEAF_GRID_M,
                             speed=0.0, last_move="hold", home_m=None)
 
 
 def stand_and_shoot(fighters) -> float:
     """Expected cash of the rest of the fight if nobody moves again and everyone shoots when ready."""
-    return _stand_and_shoot(tuple(standing_still(f) for f in fighters))
+    still = [standing_still(f) for f in fighters]
+    active = [f for f in still if f.fighting]
+    if len(active) == 2 and active[0].ours != active[1].ours:
+        return _one_against_one(still, active)
+    fixed = tuple((f.ours, f.x, f.firepower, f.armor, f.at_stake, f.start_hp, f.safe) for f in still)
+    return _stand_and_shoot(fixed, tuple((f.hp, f.ammo, f.reload_left) for f in still))
 
 
-@lru_cache(maxsize=200_000)
-def _stand_and_shoot(fighters) -> float:
+def _one_against_one(still, active) -> float:
+    """The common case, worked out fast as the Strategist's short fight (exact, same rules).
+
+    With one fighter on each side and nobody moving, who shoots on which
+    tick is fixed (first when its reload allows, then every 2 ticks until
+    its ammo is gone), so only the hits still needed change.
+    """
+    ours, rival = active if active[0].ours else active[::-1]
+    lost_by_others = sum(f.start_hp - f.hp for f in still if f.ours and f.alive and f is not ours)
+    if distance_m(ours, rival) > rules.SHOT_RANGE_M:
+        return -repair_cost(still)
+    fight = _short_fight(hits_needed(rival.hp, ours.firepower, rival.armor),
+                         hits_needed(ours.hp, rival.firepower, ours.armor),
+                         hit_chance(distance_m(ours, rival)), ours.reload_left, rival.reload_left,
+                         ours.ammo, rival.ammo, damage(rival.firepower, ours.armor))
+    survives = 1 - fight.lose - fight.both_die
+    lost_hp = survives * (ours.start_hp - ours.hp) + fight.damage_taken + lost_by_others
+    return (fight.win * rival.at_stake - (fight.lose + fight.both_die) * ours.at_stake
+            - fight.our_shots * rules.AMMO_PRICE - lost_hp / rules.REPAIR_HP_PER_TICK * INCOME_PER_ULTIMA_TICK)
+
+
+@lru_cache(maxsize=100_000)
+def _short_fight(our_needed, their_needed, hit, our_first, their_first, our_ammo, their_ammo, their_damage):
+    ticks = rules.RELOAD_TICKS * max(our_ammo, their_ammo) + 2       # past the last possible shot
+    fight, _ = short_fight(our_needed, their_needed, hit, our_first, their_first, ticks,
+                           our_ammo, their_ammo, their_damage)
+    return fight
+
+
+class _StandingFight(NamedTuple):
+    """What stays the same while nobody moves: who can reach whom, hit chances and damage."""
+    ours: tuple
+    at_stake: tuple
+    start_hp: tuple
+    can_fight: tuple              # not in a safe zone
+    distance: tuple               # distance[i][j] in meters
+    reach: tuple                  # reach[i][j]: within range (if both alive)
+    hit: tuple                    # hit[i][j]: chance a shot of i hits j
+    damage: tuple                 # damage[i][j]: what a hit of i does to j
+
+
+@lru_cache(maxsize=10_000)
+def _standing_fight(fixed) -> _StandingFight:
+    n = range(len(fixed))
+    gap = tuple(tuple(abs(fixed[i][1] - fixed[j][1]) for j in n) for i in n)
+    return _StandingFight(
+        ours=tuple(f[0] for f in fixed), at_stake=tuple(f[4] for f in fixed),
+        start_hp=tuple(f[5] for f in fixed), can_fight=tuple(not f[6] for f in fixed), distance=gap,
+        reach=tuple(tuple(gap[i][j] <= rules.SHOT_RANGE_M for j in n) for i in n),
+        hit=tuple(tuple(hit_chance(gap[i][j]) for j in n) for i in n),
+        damage=tuple(tuple(damage(fixed[i][2], fixed[j][3]) for j in n) for i in n))
+
+
+def _volleys(fight: _StandingFight, state) -> list[tuple[float, tuple, float]]:
+    """volley_outcomes for a standing fight, on (hp, ammo, reload_left) per fighter: same rules, fast."""
+    n = range(len(state))
+    fighting = [state[i][0] > 0 and fight.can_fight[i] for i in n]
+    shots = []
+    for i in n:
+        _, ammo, reload_left = state[i]
+        if not fighting[i] or ammo == 0 or reload_left > 0:
+            continue
+        reachable = [j for j in n if fighting[j] and fight.ours[j] != fight.ours[i] and fight.reach[i][j]]
+        if reachable:
+            if fight.ours[i]:      # the rival with the least HP, then the nearest (target_of)
+                target = min(reachable, key=lambda j: (state[j][0], fight.distance[i][j]))
+            else:
+                target = reachable[0]
+            shots.append((i, target))
+    fired = {i for i, _ in shots}
+    ammo_cost = rules.AMMO_PRICE * sum(1 for i, _ in shots if fight.ours[i])
+    outcomes = []
+    for hits in itertools.product((True, False), repeat=len(shots)):
+        chance = 1.0
+        taken = [0] * len(state)
+        hit_by = {}
+        for (i, j), hit in zip(shots, hits):
+            chance *= fight.hit[i][j] if hit else 1 - fight.hit[i][j]
+            if hit:
+                taken[j] += fight.damage[i][j]
+                hit_by.setdefault(j, []).append(i)
+        after = tuple((max(0, hp - taken[i]), ammo - (i in fired),
+                       rules.RELOAD_TICKS if i in fired else reload_left)
+                      for i, (hp, ammo, reload_left) in enumerate(state))
+        cash = -ammo_cost
+        for i in n:
+            if after[i][0] > 0 or state[i][0] == 0:
+                continue                        # still alive, or dead before this tick
+            if fight.ours[i]:
+                cash -= fight.at_stake[i]
+            elif any(after[shooter][0] > 0 for shooter in hit_by[i]):
+                cash += fight.at_stake[i]       # a killer that dies in the same tick loots nothing
+        outcomes.append((chance, after, cash))
+    return outcomes
+
+
+def _over(fight: _StandingFight, state) -> bool:
+    """fight_over: no own fighter within range of a living rival."""
+    fighting = [hp > 0 and can for (hp, _, _), can in zip(state, fight.can_fight)]
+    n = range(len(state))
+    return not any(fighting[i] and fighting[j] and fight.reach[i][j]
+                   for i in n if fight.ours[i] for j in n if not fight.ours[j])
+
+
+def _repair(fight: _StandingFight, state) -> float:
+    lost_hp = sum(start - hp for (hp, _, _), start, ours in zip(state, fight.start_hp, fight.ours)
+                  if ours and hp > 0)
+    return lost_hp / rules.REPAIR_HP_PER_TICK * INCOME_PER_ULTIMA_TICK
+
+
+def _tick_on(state) -> tuple:
+    return tuple((hp, ammo, max(0, reload_left - 1)) for hp, ammo, reload_left in state)
+
+
+@lru_cache(maxsize=500_000)
+def _stand_and_shoot(fixed, state) -> float:
     """Exact over cycles of 2 ticks (the reload), in which every fighter shoots once.
 
-    A cycle where every shot misses leads back to the same position, so the
-    value V solves V = sum over the other outcomes + P(all miss) x (ammo + V).
-    shortcut: ammo is not counted down here (only a fighter at 0 cannot
-    shoot); fights rarely last 12 shots, and a fighter low on ammo is
-    judged a little too strong.
+    Works on plain numbers (what can change while nobody moves: HP, ammo,
+    reload), not on Fighters, because it is the search's hottest spot.
+    Ammo is counted down: with seven hits to kill, 12 shots often run out
+    (at 65 m about one duel in two ends with nobody dead). A cycle where
+    nobody can shoot leads back to the same position: the fight is over.
     """
-    if fight_over(fighters):
-        return -repair_cost(fighters)
+    fight = _standing_fight(fixed)
+    if _over(fight, state):
+        return -_repair(fight, state)
     all_miss_chance = 0.0
     all_miss_cash = 0.0
     other_outcomes = 0.0
-    for chance_1, after_1, cash_1 in volley_outcomes(fighters, count_ammo=False):
-        middle = end_of_tick(after_1)
-        for chance_2, after_2, cash_2 in volley_outcomes(middle, count_ammo=False):
+    for chance_1, after_1, cash_1 in _volleys(fight, state):
+        for chance_2, after_2, cash_2 in _volleys(fight, _tick_on(after_1)):
             chance = chance_1 * chance_2
-            cycle_end = end_of_tick(after_2)
-            if cycle_end == fighters:
+            cycle_end = _tick_on(after_2)
+            if cycle_end == state:
                 all_miss_chance += chance
                 all_miss_cash += chance * (cash_1 + cash_2)
             else:
-                other_outcomes += chance * (cash_1 + cash_2 + _stand_and_shoot(cycle_end))
+                other_outcomes += chance * (cash_1 + cash_2 + _stand_and_shoot(fixed, cycle_end))
     if all_miss_chance > 1 - 1e-12:
-        return -repair_cost(fighters)       # nobody can hit anyone: the fight is over
+        return -_repair(fight, state)       # nobody can hit anyone: the fight is over
     return (other_outcomes + all_miss_cash) / (1 - all_miss_chance)
 
 

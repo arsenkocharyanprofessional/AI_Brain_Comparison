@@ -57,9 +57,9 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 * [x] 6.5 Decision log with reasons for every brain. Done when: the viewer shows why an Ultima did what it did. (Slow motion during shots left out for now, Arsen.)
 
 ## Stage 7: Balancing
-* [ ] 7.1 Self play: Planner in all 5 seats; seat results should be close.
-* [ ] 7.2 Tune the open numbers (fight frequency, shop prices, thinking limit).
-* [ ] GATE C: rules frozen. No rule changes after this.
+* [x] 7.1 Self play: Planner in all 5 seats; seat results should be close. They differ by up to about 1300 between seats because each seat always sits in the same part of the city (ring turned by 0 to 72 degrees); seat rotation cancels this in every experiment (CLAUDE.md Report notes).
+* [x] 7.2 Tune the open numbers (fight frequency, shop prices, thinking limit). Done with Arsen: 15 damage (seven hits kill), range 75 m, Strategist chase 40 ticks, shop drive counted one way, buying tables measured again (Hunter firepower 560); 17 damage tested, no proven gain (numbers in CLAUDE.md Report notes). Thinking limit stays 20000 nodes.
+* [x] GATE C: rules frozen. No rule changes after this. (Arsen, 2026-11-30)
 
 ## Stage 8: Experiments
 * [ ] 8.1 Batch runner: 30 layouts x 5 rotations = 150 games, parallel, seeded. Each layout gets a seeded random base order of brains, then its 5 cyclic rotations.

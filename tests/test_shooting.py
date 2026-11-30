@@ -12,7 +12,7 @@ from engine.state import create_state_from_file
 from tests.test_line_of_fire import on_street, straight_streets
 
 GAP_M = 25                      # duel distance on the straight street
-EXPECTED_HIT = 0.65             # hit chance at 25 m
+EXPECTED_HIT = 0.9 - 0.5 * GAP_M / rules.SHOT_RANGE_M   # hit chance at 25 m (0.73 with the 75 m range)
 
 
 class AlwaysHit:
@@ -49,9 +49,9 @@ def restart(state, a, b, seed):
 
 def test_hit_chance_and_damage_numbers():
     assert hit_chance(0) == pytest.approx(0.9)
-    assert hit_chance(25) == pytest.approx(0.65)
-    assert hit_chance(50) == pytest.approx(0.4)
-    assert damage(rules.FIREPOWER, rules.ARMOR) == 30
+    assert hit_chance(rules.SHOT_RANGE_M / 2) == pytest.approx(0.65)
+    assert hit_chance(rules.SHOT_RANGE_M) == pytest.approx(0.4)
+    assert damage(rules.FIREPOWER, rules.ARMOR) == 15     # seven hits kill
     assert damage(8, 5) == rules.MIN_DAMAGE
 
 
@@ -112,7 +112,7 @@ def test_hit_rate_matches_the_chance(duel):
 
 
 def kill_chance_with_full_ammo(hit: float) -> float:
-    """Chance of enough hits to kill (4 at 30 damage) in 12 shots."""
+    """Chance of enough hits to kill (7 at 15 damage) in 12 shots."""
     hits_needed = math.ceil(rules.MAX_HP / damage(rules.FIREPOWER, rules.ARMOR))
     shots = rules.MAX_AMMO
     return sum(math.comb(shots, k) * hit**k * (1 - hit)**(shots - k) for k in range(hits_needed, shots + 1))
@@ -128,7 +128,7 @@ def test_one_sided_duel_ends_as_expected_on_average(duel):
         while b.hp > 0 and a.ammo > 0:
             play_tick(state, {a.id: Shoot(b.id)} if a.reload_left == 0 else {})
         kills += b.hp == 0
-    expected = kill_chance_with_full_ammo(EXPECTED_HIT)   # about 0.97
+    expected = kill_chance_with_full_ammo(EXPECTED_HIT)   # about 0.94
     assert kills / games == pytest.approx(expected, abs=0.04)
 
 

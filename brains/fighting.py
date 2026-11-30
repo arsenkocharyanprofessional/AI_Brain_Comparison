@@ -27,7 +27,7 @@ from brains.exploration import heading_to
 from engine import rules
 from engine.actions import Move, Shoot
 
-FLEE_HP = 40                 # two more hits at the default damage of 30
+FLEE_HP = 40                 # three more hits at the default damage of 15 (two at 30, Gate B)
 CHASE_TICKS = 30             # test attacker only: how long it follows a target in sight
 
 

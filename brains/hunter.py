@@ -40,7 +40,7 @@ from collections import Counter
 
 from brains.astar import astar
 from brains.driving import standing_at
-from brains.expected_value import attack_check
+from brains.expected_value import attack_check, hits_needed
 from brains.exploration import heading_to
 from brains.fighting import can_shoot, shoot_while, without
 from brains.fill_rates import global_tick
@@ -55,12 +55,11 @@ from engine.geometry import distance, node_xy
 from engine.movement import speed_with_cargo
 
 GO_HOME_CARGO = rules.HEAVY_CARGO_FROM    # loot goes home once the hunter is "heavy"
-RELOAD_BELOW_AMMO = 4                     # a full HP rival takes 4 hits
 LOST_TARGET_TICKS = 10
 PATROL_DISTANCE_M = 300                   # how far from a rival vault it waits
 PATROL_BAND_M = 50                        # intersections within this of that distance qualify
 PATROL_WAIT_TICKS = 100
-FIGHT_DISTANCE_GUESS_M = 25               # at a meeting point: the middle of the 50 m range
+FIGHT_DISTANCE_GUESS_M = rules.SHOT_RANGE_M / 2   # at a meeting point: the middle of the range
 COLLECTOR_MARGIN = 2.0                    # collectors attack only when gain > 2 x cost
 # A collector does not chase: driving past, two Ultimas stay in line of fire
 # 2 to 3 ticks (step 5.1), so with the 2 tick reload each side gets about 2 shots.
@@ -69,14 +68,14 @@ FIGHT_GAP_TICKS = 20                      # a fight ends after this long without
 MEMORY_TICKS = 60                         # how long the bank remembers a loaded rival out of sight
 MAX_DRIVE_TICKS = 40                      # the hunter never drives further than this to a fight (about 1.4 km)
 
-# What one more tier is worth per tick to the hunter, measured in part 4
-# (experiments/hunter_check.py: 45 weeks with the upgrade free from Monday
-# against none): firepower tier 1 (3 hits kill instead of 4) +245 a week;
-# ammo tier 1 nothing (the hunter goes home to reload long before 12 shots
-# run out). Tiers 2 and 3 only matter against armored rivals: measure again
-# once brains that buy armor exist.
+# What one more tier is worth per tick to the hunter, measured at balancing
+# (all 5 brains, 45 weeks, the hunter given the tier from Monday and buying
+# nothing, against a hunter that buys nothing; CLAUDE.md Report notes):
+# firepower tier 1 (5 hits kill instead of 7) +560 a week (measuring error
+# 123; +245 at part 4 with the Gate B fights); ammo tier 1 +44 (86), not
+# proven, so nothing. Tiers 2 and 3 not measured (nobody buys armor).
 HUNTER_UPGRADE_VALUES = {
-    "firepower": (245 / 3000, 0.0, 0.0),
+    "firepower": (560 / 3000, 0.0, 0.0),
 }
 
 
@@ -246,7 +245,7 @@ class Hunter(Planner):
         """The reason the hunter must drive home now, or None if it may keep hunting."""
         if hunter.cargo >= GO_HOME_CARGO:
             return f"it carries {hunter.cargo:.0f} loot, heavy enough to take home"
-        if hunter.ammo < RELOAD_BELOW_AMMO:
+        if hunter.ammo < hits_for_one_kill(hunter):
             return f"only {hunter.ammo} shots left, it reloads at the vault"
         if hunter.cargo == 0:
             return None             # an empty hunter loses nothing at day end
@@ -344,6 +343,11 @@ class Hunter(Planner):
         if move is None:
             self.patrol_spot = None     # no known road there: pick again next tick
         return move
+
+
+def hits_for_one_kill(hunter) -> int:
+    """Hits it needs to kill a full HP rival with default armor (four at 30 damage, seven at 15)."""
+    return hits_needed(rules.MAX_HP, hunter.firepower, rules.ARMOR)
 
 
 def ticks_to_catch(hunter, rival) -> float | None:

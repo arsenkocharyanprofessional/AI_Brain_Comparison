@@ -15,6 +15,9 @@ from tests.test_line_of_fire import on_street
 from tests.test_shooting import AlwaysHit, duel  # noqa: F401  (duel: the shared fixture)
 
 
+ONE_HIT_HP = rules.FIREPOWER - rules.ARMOR      # one default hit kills an Ultima with this much HP
+
+
 def sure_shots(state, *ultimas):
     for ultima in ultimas:
         state.shot_dice[ultima.id] = AlwaysHit()
@@ -27,7 +30,7 @@ def last_event(state, event_type):
 def test_killer_takes_60_percent_and_the_rest_is_lost(duel):
     state, a, b = duel
     sure_shots(state, a)
-    b.hp, b.cargo = 20, 500
+    b.hp, b.cargo = ONE_HIT_HP, 500
     play_tick(state, {a.id: Shoot(b.id)})
     assert b.is_dead and b.cargo == 0
     assert a.cargo == pytest.approx(300)
@@ -40,7 +43,7 @@ def test_loot_is_capped_by_free_space(duel):
     state, a, b = duel
     sure_shots(state, a)
     a.cargo = 500
-    b.hp, b.cargo = 20, 500
+    b.hp, b.cargo = ONE_HIT_HP, 500
     play_tick(state, {a.id: Shoot(b.id)})
     assert a.cargo == pytest.approx(rules.CARGO_CAPACITY)
     assert last_event(state, "death")["lost"] == pytest.approx(400)
@@ -49,8 +52,8 @@ def test_loot_is_capped_by_free_space(duel):
 def test_killing_each_other_nobody_loots(duel):
     state, a, b = duel
     sure_shots(state, a, b)
-    a.hp, a.cargo = 20, 200
-    b.hp, b.cargo = 20, 400
+    a.hp, a.cargo = ONE_HIT_HP, 200
+    b.hp, b.cargo = ONE_HIT_HP, 400
     play_tick(state, {a.id: Shoot(b.id), b.id: Shoot(a.id)})
     assert a.is_dead and b.is_dead
     assert a.cargo == 0 and b.cargo == 0
@@ -79,7 +82,7 @@ def test_two_shooters_tie_one_of_them_loots(duel):
     c = on_street(2, b.edge, b.progress_m + 10)          # a third bank, 10 m behind b
     state.banks[2].ultimas[0] = c
     sure_shots(state, a, c)
-    b.hp, b.cargo = 40, 100
+    b.hp, b.cargo = 2 * ONE_HIT_HP, 100
     play_tick(state, {a.id: Shoot(b.id), c.id: Shoot(b.id)})
     assert b.is_dead
     assert sorted([a.cargo, c.cargo]) == [0, pytest.approx(60)]
@@ -91,7 +94,7 @@ def test_respawn_at_vault_after_40_ticks(duel):
     sure_shots(state, a)
     vault = state.banks[b.bank].vault.node
     state.tick = 10
-    b.hp, b.ammo = 20, 3
+    b.hp, b.ammo = ONE_HIT_HP, 3
     play_tick(state, {a.id: Shoot(b.id)})               # b dies on tick 10
     while state.tick < 50:
         assert b.is_dead
@@ -106,7 +109,7 @@ def test_respawn_at_vault_after_40_ticks(duel):
 def test_dead_cannot_be_shot_seen_or_ordered(duel):
     state, a, b = duel
     sure_shots(state, a)
-    b.hp = 20
+    b.hp = ONE_HIT_HP
     play_tick(state, {a.id: Shoot(b.id)})
     targets = targets_in_line_of_fire(state, ultima_positions(state))
     assert b.id not in targets[a.id] and targets[b.id] == ()
@@ -127,7 +130,7 @@ def test_day_end_brings_the_dead_home(duel):
     state, a, b = duel
     sure_shots(state, a)
     state.tick = rules.TICKS_PER_DAY - 5
-    b.hp = 20
+    b.hp = ONE_HIT_HP
     play_tick(state, {a.id: Shoot(b.id)})
     while state.day == 1:
         play_tick(state, {})
@@ -137,7 +140,7 @@ def test_day_end_brings_the_dead_home(duel):
 def test_an_ultima_killed_this_tick_does_not_move(duel):
     state, a, b = duel
     sure_shots(state, a)
-    b.hp = 20
+    b.hp = ONE_HIT_HP
     spot = (b.node, b.edge, b.progress_m)
     play_tick(state, {a.id: Shoot(b.id), b.id: Move((b.edge[1],))})   # b tried to drive away
     assert b.is_dead

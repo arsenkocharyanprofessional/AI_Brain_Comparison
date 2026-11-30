@@ -9,6 +9,7 @@ import random
 
 import pytest
 
+from engine import rules
 from engine.geometry import distance, node_xy
 from engine.line_of_fire import (in_line_of_fire, road_distance, safe_zone_centers,
                                  targets_in_line_of_fire)
@@ -93,8 +94,8 @@ def test_same_street_driving_the_other_way(state):
 
 
 def test_same_street_too_far(state):
-    street = next(straight_streets(state, 80))
-    assert not fires(state, on_street(0, street, 10), on_street(1, street, 65))
+    street = next(straight_streets(state, rules.SHOT_RANGE_M + 30))
+    assert not fires(state, on_street(0, street, 10), on_street(1, street, 10 + rules.SHOT_RANGE_M + 5))
 
 
 def test_straight_crossing_over_two_streets(state):

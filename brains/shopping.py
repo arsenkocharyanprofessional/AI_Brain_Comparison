@@ -7,8 +7,11 @@ beats the price plus the time lost driving to the shop.
   (a measured table, one per brain personality) times the ticks left in
   the week. So the same upgrade is worth less every day, and buying stops
   near Friday on its own.
-* Detour = driving from the vault to the shop and back, valued at the
-  cash an Ultima brings home per tick of work (INCOME_PER_ULTIMA_TICK).
+* Detour = driving from the vault to the shop, valued at the cash an
+  Ultima brings home per tick of work (INCOME_PER_ULTIMA_TICK). Only the
+  way there counts: from the shop the Ultima goes straight to work
+  (balancing; the way back was counted too before, so buying almost never
+  paid).
 * The vault must keep its reserve (300) after paying.
 
 Only an Ultima that is free and standing at the vault considers a trip to
@@ -71,7 +74,7 @@ class Shopper:
         shop, meters = self.nearest_shop(view)
         if shop is None:
             return
-        detour_ticks = 2 * meters / ultima.top_speed     # there and back
+        detour_ticks = meters / ultima.top_speed     # there only: it goes to work from the shop
         if detour_ticks >= view.ticks_left:
             return
         upgrade = self.best_upgrade(view, ultima, cash, detour_ticks)
