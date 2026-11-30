@@ -65,7 +65,7 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 * [x] 8.1 Batch runner: 30 layouts x 5 rotations = 150 games, parallel, seeded. Each layout gets a seeded random base order of brains, then its 5 cyclic rotations. Done: experiments/batch.py, about 30 minutes on 4 cores; Tactician hard stop added (Arsen, see CLAUDE.md).
 * [x] 8.2 Metrics from event logs into one table. Done: experiments/metrics.py, 750 rows (one per bank per game); fights without a death are draws (Arsen).
 * [x] 8.3 Statistics: summary stats, confidence intervals, Friedman, Wilcoxon, who robs whom. Done: experiments/results_stats.py, Holm correction on the 10 pairs; results in CLAUDE.md Report notes.
-* [ ] 8.4 Charts for the report and dashboard.
+* [x] 8.4 Charts for the report and dashboard. Done: experiments/charts.py, five charts in docs/figures, numbers for the dashboard in experiments/output/dashboard.json.
 
 ## Stage 9: App polish
 * [ ] 9.0 Viewer look and layout (Arsen's wishes after Stage 4): clearer switch between days, event list that keeps all earlier days (now only the newest 50), bigger cash chart, panels that can be resized (more room for chart and events, less for empty map), colours and symbols.
