@@ -64,9 +64,10 @@ function makeCashChart() {
       scales: {
         x: {
           type: "linear", min: 0, max: lastFrame(),
-          ticks: { stepSize: TICKS_PER_DAY, callback: dayLabel },
+          grid: { color: "#1a1e24" },
+          ticks: { stepSize: TICKS_PER_DAY, callback: dayLabel, color: "#9ba3ae" },
         },
-        y: { beginAtZero: true },
+        y: { beginAtZero: true, grid: { color: "#1a1e24" }, ticks: { color: "#9ba3ae" } },
       },
     },
   });
@@ -130,7 +131,7 @@ function eventText(event) {
 
 function eventColor(event) {
   const ultima = event.ultima || event.shooter || event.victim;
-  return ultima ? BANK_COLORS[bankOfUltima(ultima)] : "#888";
+  return ultima ? BANK_COLORS[bankOfUltima(ultima)] : "#7f8792";
 }
 
 function countUpTo(frames, frame) {
@@ -197,7 +198,7 @@ function showDecisions(frame) {
     decisionList.append(listItem(color, whenText(decision) + ": " + readableIds(text)));
   }
   if (decisions.length === 0) {
-    decisionList.append(listItem("#888", "This replay has no decisions. Make it again with app.make_replay."));
+    decisionList.append(listItem("#7f8792", "This replay has no decisions. Make it again with app.make_replay."));
   }
 }
 

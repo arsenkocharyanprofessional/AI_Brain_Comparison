@@ -1,0 +1,272 @@
+/* Vault Wars site: the shared look of every page.
+   Pure black background, because every picture is chrome on pure black and
+   must blend into the page without a visible edge. */
+
+@import url("vendor/fonts/fonts.css");
+
+:root {
+  --black: #000;
+  --panel: #0b0d10;          /* raised surfaces: tables, the replay panels */
+  --line: #24282f;           /* hairlines between parts */
+  --chrome: #e8ebef;         /* main text */
+  --steel: #9ba3ae;          /* secondary text */
+  --steel-dim: #7f8792;      /* hints and axis labels */
+  --ice: #9fd0ff;            /* links, focus and the few highlights (the star's glow) */
+
+  /* One colour per brain (Arsen's pictures), the same everywhere. */
+  --planner: #4b8eff;
+  --convoy: #2fd27a;
+  --hunter: #ff4040;
+  --strategist: #a978ff;
+  --tactician: #ffa53c;
+
+  --display: "Unbounded", "Segoe UI", sans-serif;
+  --text: "Instrument Sans", "Segoe UI", sans-serif;
+  --page: min(1200px, 100% - 48px);
+  --nav-height: 64px;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--black);
+  color: var(--chrome);
+  font-family: var(--text);
+  font-size: 17px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+img { display: block; max-width: 100%; }
+
+a { color: var(--ice); text-underline-offset: 3px; }
+
+:focus-visible { outline: 2px solid var(--ice); outline-offset: 3px; border-radius: 2px; }
+
+h1, h2, h3 {
+  font-family: var(--display);
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+h1 { font-size: clamp(44px, 8vw, 112px); font-weight: 200; }
+h2 { font-size: clamp(30px, 4.2vw, 54px); }
+h3 { font-size: 21px; font-weight: 400; }
+
+p { margin: 0; max-width: 62ch; }
+
+.lead { font-size: clamp(18px, 1.6vw, 21px); color: var(--steel); }
+
+.muted { color: var(--steel); }
+
+.page { width: var(--page); margin-inline: auto; }
+
+.section { padding-block: clamp(80px, 12vh, 140px); }
+
+.section-head { display: grid; gap: 18px; margin-bottom: 56px; }
+
+/* Top menu */
+
+.nav {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 1000;
+  height: var(--nav-height);
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  padding-inline: 24px;
+  transition: background 0.3s, border-color 0.3s;
+  border-bottom: 1px solid transparent;
+}
+
+.nav.solid, .nav.always-solid {
+  background: rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(14px);
+  border-bottom-color: var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--chrome);
+  text-decoration: none;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+.brand img { width: 30px; height: 30px; object-fit: cover; mix-blend-mode: screen; }
+
+.nav ul { display: flex; gap: 4px; margin: 0 0 0 auto; padding: 0; list-style: none; }
+
+.nav ul a {
+  display: block;
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: var(--steel);
+  text-decoration: none;
+  font-size: 15px;
+}
+
+.nav ul a:hover { color: var(--chrome); }
+
+.nav ul a[aria-current="page"] { color: var(--chrome); background: rgba(255, 255, 255, 0.07); }
+
+.nav-toggle { display: none; }
+
+@media (max-width: 860px) {
+  .nav { gap: 12px; }
+  .nav-toggle {
+    display: block;
+    margin-left: auto;
+    background: none;
+    border: 1px solid var(--line);
+    color: var(--chrome);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font: inherit;
+    font-size: 15px;
+  }
+  .nav ul {
+    display: none;
+    position: absolute;
+    top: var(--nav-height);
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    background: #000;
+    border-bottom: 1px solid var(--line);
+    padding: 8px 16px 16px;
+  }
+  .nav.open ul { display: flex; }
+}
+
+/* Buttons */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 235, 239, 0.35);
+  color: var(--chrome);
+  background: transparent;
+  text-decoration: none;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.button:hover { border-color: var(--chrome); background: rgba(255, 255, 255, 0.06); }
+
+.button.primary {
+  background: linear-gradient(180deg, #f4f6f8, #b9c0c9);   /* polished chrome */
+  color: #000;
+  border-color: transparent;
+}
+
+.button.primary:hover { background: linear-gradient(180deg, #fff, #cfd5dc); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* Brain names and colour marks */
+
+.brain-name { font-family: var(--display); font-weight: 300; }
+
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 8px;
+  vertical-align: 1px;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+}
+
+.c-planner { color: var(--planner); }
+.c-convoy { color: var(--convoy); }
+.c-hunter { color: var(--hunter); }
+.c-strategist { color: var(--strategist); }
+.c-tactician { color: var(--tactician); }
+
+/* Numbers */
+
+.figure-number {
+  font-family: var(--display);
+  font-weight: 300;
+  font-size: clamp(34px, 4vw, 52px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.number { font-variant-numeric: tabular-nums; }
+
+/* Tables */
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+
+th, td { padding: 13px 18px; text-align: right; white-space: nowrap; }
+
+th:first-child, td:first-child { text-align: left; }
+
+thead th {
+  font-weight: 500;
+  color: var(--steel);
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+thead th button {
+  all: unset;
+  cursor: pointer;
+}
+
+thead th button:focus-visible { outline: 2px solid var(--ice); }
+
+tbody tr + tr td { border-top: 1px solid var(--line); }
+
+/* Footer */
+
+.footer {
+  border-top: 1px solid var(--line);
+  padding-block: 40px 56px;
+  color: var(--steel-dim);
+  font-size: 14px;
+}
+
+.footer .page { display: flex; flex-wrap: wrap; gap: 12px 32px; justify-content: space-between; }
+
+.footer code { color: var(--steel); }
+
+/* The one page load moment: used once per page, on its first heading block. */
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+
+.rise { animation: rise 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.rise.later { animation-delay: 0.25s; }
+.rise.latest { animation-delay: 0.5s; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .rise { animation: none; }
+  * { transition: none !important; }
+}
+
+[hidden] { display: none !important; }

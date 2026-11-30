@@ -11,7 +11,7 @@ Each chart answers one question of the report:
   5_thinking_time.png     What does each brain's thinking cost? (seconds a week)
 
 Images go to docs/figures (committed, for the report). The numbers behind
-them go to experiments/output/dashboard.json for the results dashboard.
+them go to app/static/data/results.json (committed) for the website's results page.
 
 Run from the repository folder after the batch and the statistics:
   python -m experiments.batch          (once, about 30 minutes)
@@ -35,11 +35,13 @@ from experiments.metrics import all_rows
 from experiments.results_stats import OUTPUT as STATISTICS, MAP_SIZES_KM, add_derived, confidence_interval
 
 FIGURES = Path(__file__).resolve().parent.parent / "docs" / "figures"
-DASHBOARD = Path(__file__).resolve().parent / "output" / "dashboard.json"
+# Committed, so the website shows the results on a fresh copy of the project.
+DASHBOARD = Path(__file__).resolve().parent.parent / "app" / "static" / "data" / "results.json"
 
-# One fixed colour per brain (a colour blind checked palette), used in every chart.
-BRAIN_COLOURS = {"Planner": "#257de0", "Hunter": "#f47230", "Tactician": "#00b894",
-                 "Strategist": "#f2a600", "Convoy": "#ee7fac"}
+# One fixed colour per brain, the same as on the website and in Arsen's robot pictures
+# (slightly deeper shades than the site's, so they read well on white paper).
+BRAIN_COLOURS = {"Planner": "#2f74e8", "Hunter": "#e0262b", "Tactician": "#f08a12",
+                 "Strategist": "#8a52e6", "Convoy": "#1fae5f"}
 TEXT = "#191919"
 TEXT_SECONDARY = "#666666"
 GRID = "#e6e6e6"
@@ -167,7 +169,7 @@ def who_robs_whom(stats: dict) -> dict:
     loot = stats["who_robs_whom"]
     grid = [[loot[robber][robbed] for robbed in BRAIN_NAMES] for robber in BRAIN_NAMES]
     fig, ax = plt.subplots(figsize=(6.4, 4.4))
-    image = ax.imshow(grid, cmap="Blues", vmin=0)
+    image = ax.imshow(grid, cmap="Greys", vmin=0)
     top = max(max(row) for row in grid)
     for i, row in enumerate(grid):
         for j, value in enumerate(row):
@@ -221,6 +223,7 @@ def main() -> None:
         "who_robs_whom": who_robs_whom(stats), "thinking_seconds": thinking_time(stats),
         "vault": stats["vault"], "summary": stats["summary"],
     }
+    DASHBOARD.parent.mkdir(parents=True, exist_ok=True)
     DASHBOARD.write_text(json.dumps(dashboard, indent=1))
     print(f"5 charts in {FIGURES}, dashboard numbers in {DASHBOARD}")
 

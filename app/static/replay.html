@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Replays · Vault Wars</title>
+  <link rel="icon" href="img/star.webp">
+  <!-- Leaflet and Chart.js are saved in the project; only the background map pictures need internet. -->
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body class="viewer" data-nav="solid" data-footer="none">
+  <div id="controls">
+    <label class="picker">Game <select id="replay-picker"></select></label>
+    <button id="play" class="button primary" type="button">Play</button>
+    <label class="speed">Speed
+      <select id="speed">
+        <option value="5" selected>5 ticks a second</option>
+        <option value="10">10 ticks a second</option>
+        <option value="25">25 ticks a second</option>
+        <option value="50">50 ticks a second</option>
+        <option value="100">100 ticks a second</option>
+        <option value="200">200 ticks a second</option>
+      </select>
+    </label>
+    <input id="time" type="range" min="0" max="0" value="0" aria-label="Time in the week">
+    <span id="clock"></span>
+  </div>
+  <main>
+    <div id="map"></div>
+    <aside>
+      <section>
+        <h2>Banks and vault cash</h2>
+        <p id="summary" class="hint">Loading the list of games...</p>
+        <ul id="legend"></ul>
+        <div class="chart-box"><canvas id="cash-chart" aria-label="Vault cash of every bank over the week"></canvas></div>
+      </section>
+      <section>
+        <h2 id="why-title">Why: every Ultima</h2>
+        <p class="hint" id="why-hint">Click an Ultima on the map to see only its decisions.</p>
+        <button id="why-all" class="button small" type="button" hidden>Show every Ultima</button>
+        <ul id="decisions"></ul>
+      </section>
+      <section>
+        <h2>Events</h2>
+        <ul id="events"></ul>
+      </section>
+      <details>
+        <summary>What the map shows</summary>
+        <ul class="symbols">
+          <li><span class="symbol vault"></span> Vault with its robot's face, inside its safe zone</li>
+          <li><span class="symbol atm"></span> ATM, in its owner's colour</li>
+          <li><span class="symbol shop"></span> Shop, inside its safe zone</li>
+          <li><span class="symbol ultima">1</span> Ultima, in its bank's colour</li>
+          <li><span class="symbol ultima hunter-mark"></span> The Hunter's hunter</li>
+          <li><span class="symbol ultima courier-mark"></span> The Convoy's courier</li>
+          <li><span class="symbol bar hp"></span> HP, <span class="symbol bar ammo"></span> ammo, <span class="symbol bar cargo"></span> cargo, under each Ultima</li>
+          <li><span class="symbol shot"></span> A hit, <span class="symbol shot miss"></span> a miss, in the shooter's colour</li>
+          <li><span class="symbol dead"></span> A destroyed Ultima, until it is rebuilt at its vault</li>
+        </ul>
+        <p class="hint">Space plays or pauses. The arrow keys step one tick.</p>
+      </details>
+    </aside>
+  </main>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/chartjs/chart.umd.js"></script>
+  <script src="site.js"></script>
+  <script src="panels.js"></script>
+  <script src="viewer.js"></script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+/* Home page */
+
+.hero {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.hero-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: surface 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* The liquid metal surfaces slowly out of the dark: the page's one opening moment. */
+@keyframes surface {
+  from { opacity: 0; transform: scale(1.06); }
+  to { opacity: 1; transform: none; }
+}
+
+.hero::after {   /* keeps the text readable over the brightest metal */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0) 16%, rgba(0, 0, 0, 0.1) 30%, rgba(0, 0, 0, 0.85) 82%, #000);
+}
+
+.hero-text {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 28px;
+  padding-bottom: clamp(56px, 12vh, 120px);
+}
+
+.hero h1 { letter-spacing: -0.03em; }
+
+.hero .lead { color: #c9ced5; max-width: 52ch; }
+
+/* The six rules: pictures blend into the black page (screen keeps the light, drops the black). */
+
+.rules {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 64px 48px;
+}
+
+.rules article { display: grid; gap: 10px; align-content: start; }
+
+.rules img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  mix-blend-mode: screen;
+  margin-bottom: 8px;
+  /* soft edges, so pictures whose background is not pure black still melt into the page */
+  -webkit-mask-image: radial-gradient(closest-side, #000 70%, transparent);
+  mask-image: radial-gradient(closest-side, #000 70%, transparent);
+}
+
+.rules p { color: var(--steel); font-size: 16px; }
+
+@media (max-width: 900px) {
+  .rules { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .rules { grid-template-columns: 1fr; }
+}
+
+/* Shared base */
+
+.base {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 64px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+
+.base > div { display: grid; gap: 22px; }
+
+.base-list { list-style: none; margin: 0; padding: 0; }
+
+.base-list a {
+  display: grid;
+  grid-template-columns: auto 8.5em 1fr;
+  align-items: baseline;
+  gap: 4px 6px;
+  padding: 18px 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--chrome);
+  text-decoration: none;
+  transition: padding 0.25s;
+}
+
+.base-list li:first-child a { border-top: 1px solid var(--line); }
+
+.base-list a:hover { padding-left: 12px; }
+
+.base-list .brain-name { font-size: 19px; }
+
+.base-list .muted { font-size: 15px; }
+
+@media (max-width: 900px) {
+  .base { grid-template-columns: 1fr; gap: 40px; }
+}
+
+@media (max-width: 480px) {
+  .base-list a { grid-template-columns: auto 1fr; }
+  .base-list .muted { grid-column: 2; }
+}
+
+/* The group picture */
+
+.group { position: relative; }
+
+.group img { width: 100%; max-height: 92vh; object-fit: cover; }
+
+.group::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #000, transparent 18%, transparent 55%, rgba(0, 0, 0, 0.9) 88%, #000);
+}
+
+.group-text {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: clamp(32px, 7vw, 88px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+/* Where next */
+
+.next {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.next-card {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: 320px;
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+  color: var(--chrome);
+  text-decoration: none;
+}
+
+.next-card img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+  transition: opacity 0.4s, transform 0.6s;
+}
+
+.next-card:hover img { opacity: 0.8; transform: scale(1.03); }
+
+.next-card > span { position: relative; display: grid; gap: 8px; max-width: 40ch; }
+
+.next-card h3 { font-size: 28px; font-weight: 300; }
+
+@media (max-width: 760px) {
+  .next { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-image { animation: none; }
+}
