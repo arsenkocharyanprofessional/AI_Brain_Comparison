@@ -68,13 +68,13 @@ DEMO MINIMUM: Stages 1 to 6, plus Stage 8, plus the Replay viewer (Stage 4 and 5
 * [x] 8.4 Charts for the report and dashboard. Done: experiments/charts.py, five charts in docs/figures, numbers for the dashboard in experiments/output/dashboard.json.
 
 ## Stage 9: App polish
-* [ ] 9.0 Viewer look and layout (Arsen's wishes after Stage 4): clearer switch between days, event list that keeps all earlier days (now only the newest 50), bigger cash chart, panels that can be resized (more room for chart and events, less for empty map), colours and symbols.
-* [ ] 9.1 Setup screen (pick layout, size, seed, seats, number of Ultimas per bank, vision range).
-* [ ] 9.2 Results dashboard.
-* [ ] 9.3 Fog view per bank.
-* [ ] 9.4 Brain guide.
-* [ ] 9.5 Heatmaps, follow an Ultima (only if time allows).
-* [ ] 9.6 Batches from the app, minimal: pick layouts and number of games, run the batch runner, show progress.
+* [ ] 9.0 Viewer look and layout (Arsen's wishes after Stage 4): clearer switch between days, event list that keeps all earlier days (now only the newest 50), bigger cash chart, panels that can be resized (more room for chart and events, less for empty map), colours and symbols. Partly done in Stage 9: colours and symbols (brain colours, robot faces at vaults, hunter and courier markers, dark map). Still open: the rest.
+* [x] ~~9.1 Setup screen (pick layout, size, seed, seats, number of Ultimas per bank, vision range).~~ Cut in Stage 9 (Arsen); settings stay on the command line.
+* [x] 9.2 Results dashboard (results.html).
+* [x] ~~9.3 Fog view per bank.~~ Cut in Stage 9 (Arsen).
+* [x] 9.4 Brain guide (brains.html and one page per brain).
+* [x] ~~9.5 Heatmaps, follow an Ultima (only if time allows).~~ Cut in Stage 9 (Arsen).
+* [x] ~~9.6 Batches from the app, minimal: pick layouts and number of games, run the batch runner, show progress.~~ Cut in Stage 9 (Arsen).
 
 ## Stage 10: Demo and report
 * [ ] 10.1 Split presenting parts among the 4 members.
