@@ -31,6 +31,15 @@ everyone stood still and shot whenever ready (stand_and_shoot, exact).
 Thinking limit: every searched position counts as one node. The search
 goes one tick deeper at a time (iterative deepening) and keeps the answer
 of the deepest search that finished within the node limit.
+Hard stop (step 8.1, Arsen): with 2 own fighters against 2 rivals one leaf
+score costs about 10000 standing fight states, so the node limit alone did
+not bound the time (one decision took about 40 minutes). The states worked
+out for the leaves are counted too (LEAF_STATE_LIMIT per decision, about 8
+seconds), at every depth. Counted, not timed, so the same game always plays
+the same way on any computer. If not even one tick ahead finished, plan()
+returns None and the brain decides what to do instead (brains/tactician.py).
+Measured on a fresh cache: 2 against 1 needs about 30000 states for one
+tick ahead and 220000 for two; 2 against 2 needs 1.8 million for one.
 
 Rival upgrades, reload and ammo are invisible; the brain passes its best
 guesses (default stats, ready to shoot unless it just shot).
@@ -52,6 +61,8 @@ MOVES = ("toward", "hold", "away")
 RIVAL_USUAL_MOVE_CHANCE = 0.8     # the rest is split evenly over the other two moves
 MAX_DEPTH = 4                     # ticks ahead
 NODE_LIMIT = 20000                # per decision; to settle with the thinking limit of every brain
+LEAF_STATE_LIMIT = 300_000        # standing fight states worked out per decision (about 8 s); the hard stop
+LEAF_CACHE_SIZE = 500_000         # leaf scores kept between decisions of one brain
 LEAF_GRID_M = 5                   # positions rounded to this at the leaves, so their scores can be reused
 
 
@@ -92,6 +103,10 @@ class Plan:
 
 class OutOfNodes(Exception):
     pass
+
+
+class OutOfLeafStates(OutOfNodes):
+    """The hard stop: too much work scoring leaves. Unlike the node limit it also stops the first tick ahead."""
 
 
 # Who shoots whom
@@ -264,14 +279,19 @@ def standing_still(fighter: Fighter) -> Fighter:
                             speed=0.0, last_move="hold", home_m=None)
 
 
-def stand_and_shoot(fighters) -> float:
-    """Expected cash of the rest of the fight if nobody moves again and everyone shoots when ready."""
+def stand_and_shoot(fighters, leaves=None) -> float:
+    """Expected cash of the rest of the fight if nobody moves again and everyone shoots when ready.
+
+    leaves: the LeafScores that counts and keeps the work (a fresh one without a limit if None).
+    """
+    if leaves is None:
+        leaves = LeafScores()
     still = [standing_still(f) for f in fighters]
     active = [f for f in still if f.fighting]
     if len(active) == 2 and active[0].ours != active[1].ours:
         return _one_against_one(still, active)
     fixed = tuple((f.ours, f.x, f.firepower, f.armor, f.at_stake, f.start_hp, f.safe) for f in still)
-    return _stand_and_shoot(fixed, tuple((f.hp, f.ammo, f.reload_left) for f in still))
+    return leaves.score(fixed, tuple((f.hp, f.ammo, f.reload_left) for f in still))
 
 
 def _one_against_one(still, active) -> float:
@@ -388,60 +408,107 @@ def _tick_on(state) -> tuple:
     return tuple((hp, ammo, max(0, reload_left - 1)) for hp, ammo, reload_left in state)
 
 
-@lru_cache(maxsize=500_000)
-def _stand_and_shoot(fixed, state) -> float:
-    """Exact over cycles of 2 ticks (the reload), in which every fighter shoots once.
+class LeafScores:
+    """stand_and_shoot for 3 or more fighters: exact, counted and kept for reuse.
 
-    Works on plain numbers (what can change while nobody moves: HP, ammo,
-    reload), not on Fighters, because it is the search's hottest spot.
-    Ammo is counted down: with seven hits to kill, 12 shots often run out
-    (at 65 m about one duel in two ends with nobody dead). A cycle where
-    nobody can shoot leads back to the same position: the fight is over.
+    The cache belongs to one brain (not to the whole program), so the count
+    of new states depends only on that brain's own game: the hard stop then
+    triggers at the same moment however many games one process plays.
     """
-    fight = _standing_fight(fixed)
-    if _over(fight, state):
-        return -_repair(fight, state)
-    all_miss_chance = 0.0
-    all_miss_cash = 0.0
-    other_outcomes = 0.0
-    for chance_1, after_1, cash_1 in _volleys(fight, state):
-        for chance_2, after_2, cash_2 in _volleys(fight, _tick_on(after_1)):
-            chance = chance_1 * chance_2
-            cycle_end = _tick_on(after_2)
-            if cycle_end == state:
-                all_miss_chance += chance
-                all_miss_cash += chance * (cash_1 + cash_2)
-            else:
-                other_outcomes += chance * (cash_1 + cash_2 + _stand_and_shoot(fixed, cycle_end))
-    if all_miss_chance > 1 - 1e-12:
-        return -_repair(fight, state)       # nobody can hit anyone: the fight is over
-    return (other_outcomes + all_miss_cash) / (1 - all_miss_chance)
+
+    def __init__(self):
+        self.cache = {}
+        self.states = 0               # new states worked out since the count was last reset
+        self.limit = None             # None: no hard stop
+
+    def score(self, fixed, state) -> float:
+        key = (fixed, state)
+        if key in self.cache:
+            return self.cache[key]
+        self.states += 1
+        if self.limit is not None and self.states > self.limit:
+            raise OutOfLeafStates
+        if len(self.cache) >= LEAF_CACHE_SIZE:
+            self.cache.clear()
+        value = self.work_out(fixed, state)
+        self.cache[key] = value
+        return value
+
+    def work_out(self, fixed, state) -> float:
+        """Exact over cycles of 2 ticks (the reload), in which every fighter shoots once.
+
+        Works on plain numbers (what can change while nobody moves: HP, ammo,
+        reload), not on Fighters, because it is the search's hottest spot.
+        Ammo is counted down: with seven hits to kill, 12 shots often run out
+        (at 65 m about one duel in two ends with nobody dead). A cycle where
+        nobody can shoot leads back to the same position: the fight is over.
+        """
+        fight = _standing_fight(fixed)
+        if _over(fight, state):
+            return -_repair(fight, state)
+        all_miss_chance = 0.0
+        all_miss_cash = 0.0
+        other_outcomes = 0.0
+        for chance_1, after_1, cash_1 in _volleys(fight, state):
+            for chance_2, after_2, cash_2 in _volleys(fight, _tick_on(after_1)):
+                chance = chance_1 * chance_2
+                cycle_end = _tick_on(after_2)
+                if cycle_end == state:
+                    all_miss_chance += chance
+                    all_miss_cash += chance * (cash_1 + cash_2)
+                else:
+                    other_outcomes += chance * (cash_1 + cash_2 + self.score(fixed, cycle_end))
+        if all_miss_chance > 1 - 1e-12:
+            return -_repair(fight, state)       # nobody can hit anyone: the fight is over
+        return (other_outcomes + all_miss_cash) / (1 - all_miss_chance)
 
 
 # The search
 
 class Expectimax:
-    def __init__(self, node_limit: int = NODE_LIMIT, max_depth: int = MAX_DEPTH):
+    def __init__(self, node_limit: int = NODE_LIMIT, max_depth: int = MAX_DEPTH,
+                 leaf_state_limit: int = LEAF_STATE_LIMIT):
         self.node_limit = node_limit
         self.max_depth = max_depth
         self.nodes = 0
         self.limit_on = False
+        self.leaves = LeafScores()
+        self.leaves.limit = leaf_state_limit
+        self.leaf_states = 0          # all decisions together (thinking cost)
+        self.hard_stops = 0           # decisions where the hard stop cut the search
 
-    def plan(self, fighters) -> Plan:
-        """The best moves for our fighters now, searched as deep as the node limit allows."""
+    def plan(self, fighters) -> Plan | None:
+        """The best moves for our fighters now, searched as deep as the limits allow.
+
+        None when the hard stop came before even one tick ahead was searched.
+        """
         fighters = tuple(fighters)
         best = None
         self.nodes = 0
+        self.leaves.states = 0
+        try:
+            best = self.deepest_plan(fighters)
+        finally:
+            self.leaf_states += self.leaves.states
+        if best is None:
+            return None
+        return replace(best, nodes=self.nodes)
+
+    def deepest_plan(self, fighters) -> Plan | None:
+        best = None
         for depth in range(1, self.max_depth + 1):
             self.limit_on = depth > 1          # one tick ahead is always searched
             try:
                 option_values = self.root_values(fighters, depth)
+            except OutOfLeafStates:
+                self.hard_stops += 1
+                break
             except OutOfNodes:
                 break
             best_move = max(option_values, key=option_values.get)
             best = Plan(as_orders(fighters, best_move), option_values[best_move],
                         option_values, depth, self.nodes)
-        return replace(best, nodes=self.nodes)
+        return best
 
     def root_values(self, fighters, depth: int) -> dict:
         self.count_node()
@@ -459,7 +526,7 @@ class Expectimax:
         if fight_over(fighters):
             return -repair_cost(fighters)
         if depth == 0:
-            return stand_and_shoot(fighters)
+            return stand_and_shoot(fighters, self.leaves)
         return max(self.expected(fighters, as_orders(fighters, joint), depth)
                    for joint in own_joint_moves(fighters))
 
