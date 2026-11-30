@@ -104,7 +104,9 @@ def brain_extras(brain) -> dict:
         fight_moves = [d for d in brain.decisions if d["how"] == "fights"]
         return {"fight decisions": len(fight_moves),
                 "fight decisions with two of ours": sum(1 for d in fight_moves if len(d["moves"]) > 1),
-                "help ticks": brain.fight.help_ticks}
+                "help ticks": brain.fight.help_ticks,
+                "leaf states": brain.fight.search.leaf_states,
+                "hard stops": brain.fight.search.hard_stops}
     if brain.name == "Convoy":
         return dict(brain.stats)
     return {}

@@ -165,14 +165,23 @@ class TacticsRule(FightRule):
         fighters = ([self.own_fighter(u, line, ways_away[u.id]) for u in ours]
                     + [self.rival_fighter(view, r, anchor, line) for r in rivals])
         plan = self.search.plan(fighters)
-        self.search_nodes += plan.nodes
+        planned_rivals = rivals
+        if plan is None and len(rivals) > 1:
+            # Hard stop (brains/expectimax.py): plan against only the rival of this fight, far less work.
+            planned_rivals = [main_rival]
+            self.search_nodes += self.search.nodes      # the nodes of the search that was cut count too
+            plan = self.search.plan(fighters[:len(ours) + 1])
         self.remember_rival_moves(fight, anchor, main_rival)
+        if plan is None:
+            self.log_hard_stop(view, fight, ours)
+            return {}                   # still too much work: these fighters follow the default fight rule this tick
+        self.search_nodes += plan.nodes
         orders = {}
         for ultima in ours:
             move = plan.moves.get(ultima.id, "hold")
             away_path, _ = ways_away[ultima.id]
             orders[ultima.id] = self.order_for(view, ultima, move, main_rival, rivals, away_path)
-        self.log(view, fight, ours, plan)
+        self.log(view, fight, ours, plan, planned_rivals, rivals)
         return orders
 
     def rivals_against(self, view, ours, fight) -> list:
@@ -324,14 +333,26 @@ class TacticsRule(FightRule):
 
     # Decision log
 
-    def log(self, view, fight, ours, plan) -> None:
+    def log_hard_stop(self, view, fight, ours) -> None:
+        self.decisions.append({
+            "day": view.day, "tick": view.tick, "ultima": ours[0].id, "how": "fights by the default rule",
+            "rival": fight.rival, "moves": {},
+            "text": (f"{ours[0].id} fights {fight.rival} by the default fight rule: "
+                     f"working out even one tick ahead was too much work this tick (hard stop)"),
+        })
+
+    def log(self, view, fight, ours, plan, planned_rivals, all_rivals) -> None:
         options = ", ".join(f"{'/'.join(joint)} {value:+.0f}" for joint, value in plan.option_values.items())
         chosen = " and ".join(f"{u.id} {plan.moves.get(u.id, 'hold')}" for u in ours)
+        dropped = ""
+        if planned_rivals != all_rivals:
+            dropped = f", planned against {fight.rival} only: the full search was too much work (hard stop)"
         self.decisions.append({
             "day": view.day, "tick": view.tick, "ultima": ours[0].id, "how": "fights", "rival": fight.rival,
             "moves": dict(plan.moves), "value": plan.value, "depth": plan.depth, "nodes": plan.nodes,
+            "hard stop": planned_rivals != all_rivals,
             "text": (f"{ours[0].id} fights {fight.rival}: {chosen} (expected cash of each option: {options}; "
-                     f"{plan.depth} ticks ahead)"),
+                     f"{plan.depth} ticks ahead{dropped})"),
         })
 
 

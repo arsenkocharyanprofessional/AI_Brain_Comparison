@@ -223,3 +223,39 @@ def test_the_node_limit_stops_deepening():
     assert small.depth == 1 and small.nodes > 0          # one tick ahead is always searched
     default = Expectimax().plan(fighters)
     assert default.depth == 3 and default.moves == unlimited.moves
+
+
+
+def two_against_one():
+    return [own(), own(-10, name="A1"), rival(30, loot=90)]
+
+
+def two_against_two():
+    return [*two_against_one(), rival(40, loot=90, name="B1")]
+
+
+def test_hard_stop_cuts_the_search_but_keeps_the_finished_answer():
+    # 2 against 1 on a fresh cache: about 30000 leaf states for one tick ahead, 220000 for two
+    search = Expectimax(max_depth=2, leaf_state_limit=100_000)
+    plan = search.plan(two_against_one())
+    assert plan.depth == 1
+    assert search.hard_stops == 1
+
+
+def test_hard_stop_before_one_tick_ahead_gives_no_plan():
+    search = Expectimax(leaf_state_limit=10)
+    assert search.plan(two_against_two()) is None
+    assert search.hard_stops == 1
+
+
+def test_hard_stop_changes_nothing_when_not_reached():
+    unlimited = Expectimax(max_depth=1, leaf_state_limit=10**9).plan(two_against_one())
+    default = Expectimax(max_depth=1).plan(two_against_one())
+    assert default.moves == unlimited.moves and default.value == pytest.approx(unlimited.value)
+
+
+def test_leaf_states_are_counted_the_same_by_every_search_object():
+    first, second = Expectimax(max_depth=1), Expectimax(max_depth=1)
+    first.plan(two_against_one())
+    second.plan(two_against_one())
+    assert first.leaf_states == second.leaf_states > 0
