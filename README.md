@@ -166,8 +166,6 @@ python -m experiments.charts
 
 `CLAUDE.md` holds every game rule and design decision in full, and `STEPS.md` records how the project was built, stage by stage.
 
-## Team
 
-Arsen Kocharyan, Vahan Tonoyan, Mery Harutyunyan and Ani Sahakyan.
 
 <sub>Map data © OpenStreetMap contributors. Brain artwork was generated for this project.</sub>
