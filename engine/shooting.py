@@ -1,4 +1,4 @@
-"""Shooting (CLAUDE.md, Ultima and Shooting).
+"""Shooting (the game rules, Ultima and Shooting).
 
 * A shot is the Ultima's action for the tick, and it may drive on in the
   same tick (Gate B: otherwise a target escaped too easily). It needs ammo,

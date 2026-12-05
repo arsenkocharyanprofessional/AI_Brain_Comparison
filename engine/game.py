@@ -147,8 +147,8 @@ def play_tick(state: GameState, actions: dict | None = None) -> None:
 def play_week(state: GameState, controller=None, recorder=None) -> None:
     """Play the whole week.
 
-    controller(state) returns the actions for the next tick (brains plug in
-    here in stage 3). recorder, if given, saves a replay frame after each tick.
+    controller(state) returns the actions for the next tick (this is where
+    the brains plug in). recorder, if given, saves a replay frame after each tick.
     """
     if recorder is not None:
         recorder.record(state)

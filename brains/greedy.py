@@ -1,4 +1,4 @@
-"""Greedy: the simple baseline, used only in the Gate A sanity check.
+"""Greedy: the simple baseline brain, used in tests to compare with the Planner.
 
 Each Ultima acts on its own, with no plan and no teamwork:
 * drive to the nearest known own ATM (by driving) and collect,

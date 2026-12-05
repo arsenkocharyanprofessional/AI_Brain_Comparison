@@ -1,6 +1,6 @@
 """Fog of war: what each bank knows about the map.
 
-Rules (CLAUDE.md):
+Rules:
 * At the start a bank knows nothing of the roads, not even where its own
   ATMs are.
 * Every Ultima sees everything within its vision circle (150 m).

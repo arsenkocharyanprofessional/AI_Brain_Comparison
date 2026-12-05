@@ -1,4 +1,4 @@
-"""Step 5.4 check: repair and ammo refill at the own vault."""
+"""Repair and ammo refill at the own vault."""
 
 import pytest
 

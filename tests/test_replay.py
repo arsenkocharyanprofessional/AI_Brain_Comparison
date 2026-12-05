@@ -1,4 +1,4 @@
-"""Step 2.6 check: one game produces a replay file we can read back."""
+"""One game produces a replay file we can read back."""
 
 import networkx as nx
 import pytest

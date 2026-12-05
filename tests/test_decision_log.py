@@ -1,4 +1,4 @@
-"""Step 6.5 part 1 check: every brain writes its decisions with a reason, and the replay keeps them."""
+"""Every brain writes its decisions with a reason, and the replay keeps them."""
 
 from types import SimpleNamespace
 

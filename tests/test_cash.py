@@ -1,4 +1,4 @@
-"""Step 2.4 check: a scripted Ultima empties an ATM and fills its vault."""
+"""A scripted Ultima empties an ATM and fills its vault."""
 
 import networkx as nx
 import pytest

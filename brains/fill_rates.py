@@ -1,6 +1,6 @@
 """Learning how fast each own ATM fills (shared base).
 
-What a bank can know (CLAUDE.md): every ATM fills at a fixed hidden rate,
+What a bank can know: every ATM fills at a fixed hidden rate,
 drawn evenly between 0.4 and 1.2 cash per tick, up to a cap of 300, and
 starts Monday empty. A bank sees an own ATM's cash only while one of its
 Ultimas stands there.

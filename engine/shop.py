@@ -1,4 +1,4 @@
-"""Shops: upgrades bought per Ultima (CLAUDE.md, Shops).
+"""Shops: upgrades bought per Ultima (the game rules, Shops).
 
 * An Ultima standing at a shop spends its action to buy the next tier of
   one upgrade (speed, cargo, armor, firepower, ammo capacity).

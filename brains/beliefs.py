@@ -1,4 +1,4 @@
-"""Strategist: what it believes about each rival bank (Bayesian updating, CLAUDE.md, Strategist).
+"""Strategist: what it believes about each rival bank (Bayesian updating, the game rules, Strategist).
 
 Two rates per rival bank, each learned from counts with an even start
 (a Beta(1, 1) prior, so its estimate begins at 50 percent):
@@ -37,7 +37,7 @@ from brains.fill_rates import global_tick
 from engine import rules
 from engine.geometry import distance
 
-MEETING_GAP_TICKS = 20        # the same gap as the fight definition (CLAUDE.md, Experiments)
+MEETING_GAP_TICKS = 20        # the same gap as the fight definition (the game rules, Experiments)
 
 
 def bank_of(ultima_id: str) -> int:

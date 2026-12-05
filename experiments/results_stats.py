@@ -1,8 +1,8 @@
-"""Stage 8 step 3: statistics of the 150 games.
+"""Statistics of the 150 games.
 
 Every comparison is paired by layout: each brain's value on a layout is
 its average over the layout's 5 seat rotations, so every brain played
-every seat there (CLAUDE.md, Experiments). That gives 30 paired values per
+every seat there (the game rules, Experiments). That gives 30 paired values per
 brain (10 per map size).
 
   summary       per brain and metric: mean, min and max over the 150 games,

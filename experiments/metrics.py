@@ -1,4 +1,4 @@
-"""Stage 8 step 2: the metrics of the 150 games in one table.
+"""The metrics of the 150 games in one table.
 
 Reads the games saved by experiments/batch.py and writes one row per bank
 per game (150 games x 5 banks = 750 rows) to experiments/output/metrics.csv.
@@ -15,11 +15,11 @@ Columns:
               shots, hits, kills, deaths
   thinking    own_method_nodes, shared_base_nodes, think_seconds
 
-Fight (CLAUDE.md, fight definition): one pair of Ultimas from different
+Fight (the game rules, fight definition): one pair of Ultimas from different
 banks; it starts at the first shot between them and ends at a death or
 after 20 ticks with no shots between them. A death of one of the two, by
 the other, inside the fight: the killer wins. Every other fight is a draw.
-CLAUDE.md also says that otherwise whoever left line of fire first loses,
+The rules also say that otherwise whoever left line of fire first loses,
 but the event log does not record line of fire, so those fights are draws.
 
 Run from the repository folder:  python -m experiments.metrics

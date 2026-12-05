@@ -1,4 +1,4 @@
-"""Stage 8 statistics: the hand made parts checked on small examples."""
+"""Statistics: the hand made parts checked on small examples."""
 
 import pytest
 from scipy import stats

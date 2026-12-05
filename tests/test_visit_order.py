@@ -1,4 +1,4 @@
-"""Step 3.5 check: visit order with Nearest Neighbor plus 2 opt."""
+"""Visit order with Nearest Neighbor plus 2 opt."""
 
 import itertools
 import random

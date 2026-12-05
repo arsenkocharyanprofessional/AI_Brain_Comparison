@@ -1,4 +1,4 @@
-"""Tactician: Expectimax over a fight (CLAUDE.md, Tactician).
+"""Tactician: Expectimax over a fight (the game rules, Tactician).
 
 The search works on a simple picture of the fight, not on the road map:
 every fighter stands on one straight line (fights happen along a street,

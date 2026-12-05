@@ -1,4 +1,4 @@
-"""Step 5.1 check: line of fire along streets, and safe zones.
+"""Line of fire along streets, and safe zones.
 
 The test spots are searched on the real 2 km map, so they are real streets:
 a long straight street, a straight crossing, a corner and a curved street.

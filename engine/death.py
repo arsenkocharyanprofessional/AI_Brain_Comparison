@@ -1,4 +1,4 @@
-"""Death, loot and respawn (CLAUDE.md, Death and Ticks).
+"""Death, loot and respawn (the game rules, Death and Ticks).
 
 * An Ultima dies when its HP reaches 0.
 * The killer is the Ultima that did the most damage to it in that tick

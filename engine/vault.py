@@ -1,4 +1,4 @@
-"""Repair and ammo at the own vault (CLAUDE.md, Vault).
+"""Repair and ammo at the own vault (the game rules, Vault).
 
 An Ultima that ends a tick standing at its own vault is serviced
 automatically, at no action cost, right after the cash drop off:

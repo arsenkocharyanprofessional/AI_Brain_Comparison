@@ -1,4 +1,4 @@
-"""Step 5.2 check: shooting, hit chance, damage, ammo and reload, and scripted duels."""
+"""Shooting, hit chance, damage, ammo and reload, and scripted duels."""
 
 import math
 

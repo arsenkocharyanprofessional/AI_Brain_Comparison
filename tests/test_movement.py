@@ -1,4 +1,4 @@
-"""Step 2.3 check: an Ultima driven along a fixed path arrives on time."""
+"""An Ultima driven along a fixed path arrives on time."""
 
 import math
 

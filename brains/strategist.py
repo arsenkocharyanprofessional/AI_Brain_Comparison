@@ -1,4 +1,4 @@
-"""The Strategist: the Planner plus game theory (the calculating opportunist, CLAUDE.md, Strategist).
+"""The Strategist: the Planner plus game theory (the calculating opportunist, the game rules, Strategist).
 
 * Beliefs (brains/beliefs.py): for every rival bank, how often it shoots
   first when we meet (aggression) and how often a deadly fight with it

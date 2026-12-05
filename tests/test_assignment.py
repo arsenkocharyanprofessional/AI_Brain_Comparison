@@ -1,4 +1,4 @@
-"""Step 3.4 check: ATM assignment as a CSP (MRV, forward checking)."""
+"""ATM assignment as a CSP (MRV, forward checking)."""
 
 import itertools
 import random

@@ -1,4 +1,4 @@
-"""Step 5.6 check: buying upgrades at a shop, and what each upgrade changes."""
+"""Buying upgrades at a shop, and what each upgrade changes."""
 
 import pytest
 

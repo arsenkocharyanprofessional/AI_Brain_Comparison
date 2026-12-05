@@ -1,4 +1,4 @@
-"""The Stage 8 batch runner: which brain sits where (playing the games is checked by running the batch)."""
+"""The batch runner: which brain sits where (playing the games is checked by running the batch)."""
 
 from collections import Counter
 

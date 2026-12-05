@@ -1,4 +1,4 @@
-"""Convoy: where should two teammates meet to hand over cash? (CLAUDE.md, Convoy)
+"""Convoy: where should two teammates meet to hand over cash? (the game rules, Convoy)
 
 One search (Dijkstra) from each of the two Ultimas over the known map gives
 the ticks each needs to reach every intersection, at the speed its cargo

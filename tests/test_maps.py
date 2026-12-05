@@ -1,4 +1,4 @@
-"""Stage 1 map checks: the cached maps load offline and are clean."""
+"""Map checks: the cached maps load offline and are clean."""
 
 import networkx as nx
 import pytest
