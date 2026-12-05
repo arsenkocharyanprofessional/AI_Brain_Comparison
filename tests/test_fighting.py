@@ -1,4 +1,4 @@
-"""Step 5.5 check: the default fight rule in the shared base."""
+"""The default fight rule in the shared base."""
 
 from dataclasses import replace
 

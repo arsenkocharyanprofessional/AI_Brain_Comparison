@@ -1,6 +1,6 @@
 """Buying upgrades (shared base): the buy rule every brain uses.
 
-Buy rule (CLAUDE.md, Shops): buy only if the expected gain before Friday
+Buy rule (the game rules, Shops): buy only if the expected gain before Friday
 beats the price plus the time lost driving to the shop.
 
 * Expected gain = what the next tier is worth per tick for one Ultima

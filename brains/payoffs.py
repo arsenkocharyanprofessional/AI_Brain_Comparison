@@ -1,4 +1,4 @@
-"""Strategist: attack or avoid? A small payoff table (game theory, CLAUDE.md, Strategist).
+"""Strategist: attack or avoid? A small payoff table (game theory, the game rules, Strategist).
 
 When a loaded rival is in line of fire, the Strategist compares two rows:
 

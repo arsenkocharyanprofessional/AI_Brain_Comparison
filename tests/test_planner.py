@@ -1,4 +1,4 @@
-"""Step 3.7 check: the Planner and Greedy brains play full weeks."""
+"""The Planner and Greedy brains play full weeks."""
 
 import pytest
 
@@ -166,7 +166,7 @@ def test_greedy_does_not_return_to_an_atm_it_just_emptied(greedy_week):
 
 
 def test_planner_collects_more_than_greedy_on_the_same_layout(planner_week, greedy_week):
-    """A first look only; Gate A compares them on all 30 layouts."""
+    """One layout only, as a quick check."""
     planner_cash = money(planner_week[0])["deliver"]
     greedy_cash = money(greedy_week[0])["deliver"]
     assert planner_cash > greedy_cash

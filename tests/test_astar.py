@@ -1,4 +1,4 @@
-"""Step 3.2 check: A* route search on the known map."""
+"""A* route search on the known map."""
 
 import math
 import random

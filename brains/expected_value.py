@@ -1,4 +1,4 @@
-"""Hunter: is an attack worth it? (expected value check, CLAUDE.md, Hunter)
+"""Hunter: is an attack worth it? (expected value check, the game rules, Hunter)
 
 Attack only when expected gain beats expected cost:
 * gain = chance to win x the loot (60 percent of the rival's guessed cash,

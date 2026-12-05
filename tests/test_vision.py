@@ -1,4 +1,4 @@
-"""Step 2.5 check: fog of war."""
+"""Fog of war."""
 
 import math
 

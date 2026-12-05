@@ -1,4 +1,4 @@
-"""Stage 8 metrics table: fights and cash per bank, on small hand made event logs."""
+"""Metrics table: fights and cash per bank, on small hand made event logs."""
 
 from experiments.metrics import find_fights, game_rows
 

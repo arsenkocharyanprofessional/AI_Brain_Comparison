@@ -1,4 +1,4 @@
-"""Game numbers in one place. Every value comes from CLAUDE.md.
+"""Game numbers in one place. Every value comes from the game rules.
 
 All numbers are defaults that we may tune later; change them only here.
 """

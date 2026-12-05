@@ -64,13 +64,13 @@ COLLECTOR_MARGIN = 2.0                    # collectors attack only when gain > 2
 # A collector does not chase: driving past, two Ultimas stay in line of fire
 # 2 to 3 ticks (step 5.1), so with the 2 tick reload each side gets about 2 shots.
 COLLECTOR_SHOTS = 2
-FIGHT_GAP_TICKS = 20                      # a fight ends after this long without shots (CLAUDE.md, Experiments)
+FIGHT_GAP_TICKS = 20                      # a fight ends after this long without shots (the game rules, Experiments)
 MEMORY_TICKS = 60                         # how long the bank remembers a loaded rival out of sight
 MAX_DRIVE_TICKS = 40                      # the hunter never drives further than this to a fight (about 1.4 km)
 
 # What one more tier is worth per tick to the hunter, measured at balancing
 # (all 5 brains, 45 weeks, the hunter given the tier from Monday and buying
-# nothing, against a hunter that buys nothing; CLAUDE.md Report notes):
+# nothing, against a hunter that buys nothing; tuning notes):
 # firepower tier 1 (5 hits kill instead of 7) +560 a week (measuring error
 # 123; +245 at part 4 with the Gate B fights); ammo tier 1 +44 (86), not
 # proven, so nothing. Tiers 2 and 3 not measured (nobody buys armor).

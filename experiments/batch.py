@@ -1,4 +1,4 @@
-"""Stage 8 batch runner: the main experiment, 150 games.
+"""Batch runner: the main experiment, 150 games.
 
 30 layouts (10 each at 2, 2.5 and 3 km). For each layout a seeded random
 base order of the 5 brains is drawn, then its 5 cyclic rotations are played:
@@ -71,7 +71,7 @@ def time_decisions(brain) -> None:
 
 
 def own_method_nodes(brain) -> int:
-    """Search nodes of the brain's own method (CLAUDE.md, thinking limit). The Planner has none: it is the shared base."""
+    """Search nodes of the brain's own method (the game rules, thinking limit). The Planner has none: it is the shared base."""
     if brain.name == "Planner":
         return 0
     if brain.name == "Hunter":

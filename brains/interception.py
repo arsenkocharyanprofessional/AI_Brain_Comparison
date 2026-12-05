@@ -1,6 +1,6 @@
 """Hunter: predict a loaded rival's way home and find where to meet it first.
 
-Prediction (CLAUDE.md, Hunter): a rival seen carrying cash is assumed to be
+Prediction (the game rules, Hunter): a rival seen carrying cash is assumed to be
 driving home, because vault locations are public. Its route is the shortest
 drive on our known map from the intersection it is heading to, to its own
 vault. Every brain drives this way (brains/driving.py: an Ultima always

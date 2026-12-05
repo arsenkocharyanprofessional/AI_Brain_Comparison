@@ -1,4 +1,4 @@
-"""Stage 8 step 4: charts of the 150 games for the report and the dashboard.
+"""Charts of the 150 games for the report and the dashboard.
 
 Each chart answers one question of the report:
   1_vault_vs_game.png     Which brain ends with the most cash? (vault minus the

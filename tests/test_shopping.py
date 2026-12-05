@@ -1,4 +1,4 @@
-"""Step 5.6 check: the shared buy rule (buy early, stop near Friday)."""
+"""The shared buy rule (buy early, stop near Friday)."""
 
 from dataclasses import replace
 

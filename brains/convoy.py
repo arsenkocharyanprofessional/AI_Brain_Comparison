@@ -1,4 +1,4 @@
-"""The Convoy: the Planner plus a courier (multi robot coordination, CLAUDE.md, Convoy).
+"""The Convoy: the Planner plus a courier (multi robot coordination, the game rules, Convoy).
 
 The last Ultima is the courier: a working courier (Arsen's choice after a
 test where a courier that never collected cost about 2700 a week). It

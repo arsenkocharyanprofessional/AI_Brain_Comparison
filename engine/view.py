@@ -1,6 +1,6 @@
 """What one bank's brain is allowed to see at the start of a tick.
 
-A brain never gets the game state itself, only its bank's view (CLAUDE.md,
+A brain never gets the game state itself, only its bank's view (the game rules,
 Information and Fog):
 * the clock,
 * its own vault and its own Ultimas,

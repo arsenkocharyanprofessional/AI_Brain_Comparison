@@ -1,4 +1,4 @@
-"""Line of fire: when one Ultima may shoot another (CLAUDE.md, Shooting).
+"""Line of fire: when one Ultima may shoot another (the game rules, Shooting).
 
 A shot is allowed only along streets:
 * the road path between the two Ultimas is at most SHOT_RANGE_M (75 m),

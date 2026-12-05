@@ -1,4 +1,4 @@
-"""Step 3.3 check: frontier exploration split among teammates."""
+"""Frontier exploration split among teammates."""
 
 import itertools
 

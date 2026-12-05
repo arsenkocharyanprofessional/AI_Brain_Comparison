@@ -1,4 +1,4 @@
-"""Step 2.2 check: a 5 day run with idle Ultimas."""
+"""A 5 day run with idle Ultimas."""
 
 import pytest
 

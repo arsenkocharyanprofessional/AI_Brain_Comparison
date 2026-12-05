@@ -1,4 +1,4 @@
-"""Step 3.6 check: fill rate learning."""
+"""Fill rate learning."""
 
 from types import SimpleNamespace
 

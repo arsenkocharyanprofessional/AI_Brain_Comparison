@@ -1,4 +1,4 @@
-"""Step 0.1 check: every pinned library imports."""
+"""Every pinned library imports."""
 
 
 def test_libraries_import():

@@ -1,4 +1,4 @@
-"""Step 5.3 check: death, loot and respawn."""
+"""Death, loot and respawn."""
 
 import random
 

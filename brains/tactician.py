@@ -1,4 +1,4 @@
-"""The Tactician: the Planner plus Expectimax in fights (CLAUDE.md, Tactician).
+"""The Tactician: the Planner plus Expectimax in fights (the game rules, Tactician).
 
 It never starts a fight. When a rival shoots at one of its Ultimas, every
 tick of that fight it asks the fight search (brains/expectimax.py) what to
@@ -64,7 +64,7 @@ HELP_MAX_TICKS = 20           # a teammate further away than this does not come 
 MAX_FIGHTERS_A_SIDE = 2
 HOLD_BAND_M = 3               # a rival that moved less than this towards or away from us held
 # What one more tier is worth per tick for one Ultima, measured at balancing
-# (all 5 brains, 45 weeks, every Ultima given the tier from Monday; CLAUDE.md
+# (all 5 brains, 45 weeks, every Ultima given the tier from Monday; tuning notes
 # Report notes): armor tier 1 +51 a week per Ultima (measuring error 26),
 # firepower tier 1 +64 (26). Both below the price of 100, so the buy rule
 # does not buy them; kept so the table says what was measured.

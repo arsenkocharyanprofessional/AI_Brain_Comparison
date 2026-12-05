@@ -1,4 +1,4 @@
-"""Step 3.1 check: the brain interface (what a brain sees, what it returns)."""
+"""The brain interface (what a brain sees, what it returns)."""
 
 import dataclasses
 

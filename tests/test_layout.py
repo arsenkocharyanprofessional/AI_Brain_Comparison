@@ -1,4 +1,4 @@
-"""Stage 1 layout checks."""
+"""Layout checks."""
 
 import itertools
 import random

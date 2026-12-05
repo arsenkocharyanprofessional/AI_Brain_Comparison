@@ -1,4 +1,4 @@
-"""Step 2.1 check: a game state can be created from a layout file."""
+"""A game state can be created from a layout file."""
 
 from engine import rules
 from engine.state import create_state_from_file

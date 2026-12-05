@@ -164,7 +164,7 @@ python -m experiments.charts
 | `docs/` | The assignment, deliverables, report figures and the pictures on this page |
 | `tests/` | The automated tests |
 
-`CLAUDE.md` holds every game rule and design decision in full, and `STEPS.md` records how the project was built, stage by stage.
+Every game number (speed, damage, prices and so on) is in `engine/rules.py`, and the website's Method page explains how the experiment and the tests work.
 
 
 
